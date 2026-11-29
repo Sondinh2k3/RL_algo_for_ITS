@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-06-08T14:14:20.583666+07:00 by Eclipse SUMO netedit 1.26.0
+<!-- generated on 2026-06-08T14:51:52.641216+07:00 by Eclipse SUMO netedit 1.26.0
 <neteditConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/neteditConfiguration.xsd">
 
     <input>
+        <sumocfg-file value="leductho.sumocfg"/>
+        <additional-files value="detector.add.xml"/>
+        <route-files value="leductho.rou.xml,leductho-demo.rou.xml"/>
         <sumo-net-file value="leductho.net.xml"/>
     </input>
 
@@ -732,13 +735,13 @@
         <phase duration="1"  state="rrrrrrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
     <tlLogic id="cluster1312668928_1312668940_1720251725_1720251748_#8more" type="static" programID="0" offset="0">
-        <phase duration="40" state="GGGGrrrrrGGGGrrrrr"/>
+        <phase duration="39" state="GGGGrrrrrGGGGrrrrr"/>
         <phase duration="3"  state="yyyyrrrrryyyyrrrrr"/>
         <phase duration="1"  state="rrrrrrrrrrrrrrrrrr"/>
         <phase duration="30" state="rrrrGrrrrrrrrGrrrr"/>
         <phase duration="3"  state="rrrryrrrrrrrryrrrr"/>
         <phase duration="1"  state="rrrrrrrrrrrrrrrrrr"/>
-        <phase duration="38" state="rrrrrGGGGrrrrrGGGG"/>
+        <phase duration="39" state="rrrrrGGGGrrrrrGGGG"/>
         <phase duration="3"  state="rrrrryyyyrrrrryyyy"/>
         <phase duration="1"  state="rrrrrrrrrrrrrrrrrr"/>
     </tlLogic>
