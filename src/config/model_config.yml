@@ -60,7 +60,7 @@ mgmq:
 
   # Local GNN settings
   local_gnn:
-    enabled: false # Use LocalMGMQTorchModel
+    enabled: true # Use LocalMGMQTorchModel
     max_neighbors: 4 # Maximum neighbors (K) for local GNN
     obs_dim: 56 # 4 lane features * 12 detectors + 8 green-time ratios
 
@@ -182,9 +182,9 @@ environment:
     # native : mỗi nút dùng tổng duration của tlLogic gốc trong .net.xml
     # per_ts : lấy từ `per_ts`, nút không có trong danh sách dùng `default`
     # random : bốc ngẫu nhiên mỗi episode (dùng khi TRAIN)
-    mode: random
+    mode: native   # random | fixed | native | per_ts
     default: 120
-    reference: 120             # C_ref, dùng cho discount SMDP và trọng số loss
+    reference: 142             # C_ref, dùng cho discount SMDP và trọng số loss
     per_ts: {}                 # ví dụ {"A0": 90, "A1": 120}
     random:
       choices: [60, 75, 90, 100, 105, 120, 135, 145, 150]  # hoặc dùng min/max/step
