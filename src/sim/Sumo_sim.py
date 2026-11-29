@@ -373,6 +373,7 @@ class SumoSimulator(SimulatorAPI):
         fixed_plan: Optional[str] = None,  # fixed_ts baseline plan: "native" | "scaled_native"
         cycle_seed: Any = None,  # Seed for the CycleScheduler RNG
         log_cycles: bool = True,  # Print the per-episode cycle summary
+        debug_phase_timing: bool = False,  # Record per-second phases + phase state at each re-plan (tests)
     ):
         """Initialize SUMO simulator with all parameters."""
         # Configuration
@@ -431,6 +432,11 @@ class SumoSimulator(SimulatorAPI):
             raise ValueError(f"fixed_plan must be 'native' or 'scaled_native', got {fixed_plan!r}")
         self.fixed_plan = fixed_plan
         self.log_cycles = log_cycles
+        # Debug/test only: {ts_id: [(t, phase in (t-1, t])]} per simulated second, and
+        # {ts_id: [{t, phase, remaining, elapsed, green_times, ...}]} at each re-plan.
+        self.debug_phase_timing = debug_phase_timing
+        self.phase_trace: Dict[str, List[Tuple[float, int]]] = {}
+        self.replan_log: Dict[str, List[Dict[str, Any]]] = {}
         self.cycle_scheduler = CycleScheduler(cycle_config, seed=cycle_seed)
         self.max_retention_s = float(self.cycle_scheduler.cfg.get("max_retention_s", 400))
         self.current_cycles: Dict[str, int] = {}
@@ -695,6 +701,14 @@ class SumoSimulator(SimulatorAPI):
             
             # Step SUMO simulation
             self.sumo.simulationStep()
+
+            # Phase that was in effect during the second (t-1, t] just simulated
+            if self.debug_phase_timing:
+                t_now = self.get_sim_time()
+                for ts_id in self.traffic_signals:
+                    self.phase_trace.setdefault(ts_id, []).append(
+                        (t_now, int(self.sumo.trafficlight.getPhase(ts_id)))
+                    )
             
             # Update vehicle counters
             self.num_arrived_vehicles += self.sumo.simulation.getArrivedNumber()
@@ -1420,6 +1434,22 @@ class SumoSimulator(SimulatorAPI):
             if not green_phase_indices:
                 green_phase_indices = self._green_phase_indices_from_logic(logic)
 
+            # Debug/test: phase state just before re-planning (old program still running).
+            pre_state = None
+            if self.debug_phase_timing:
+                tl = self.sumo.trafficlight
+                now = self.sumo.simulation.getTime()
+                remaining = tl.getNextSwitch(ts_id) - now
+                pre_state = {
+                    "t": now,
+                    "phase": int(tl.getPhase(ts_id)),
+                    "num_phases": len(logic.phases),
+                    "remaining": remaining,
+                    "elapsed": tl.getPhaseDuration(ts_id) - remaining,
+                    "green_times": [int(g) for g in green_times],
+                    "green_phase_indices": list(green_phase_indices),
+                }
+
             if len(green_times) != len(green_phase_indices):
                 print(
                     f"[SumoSim] Warning: {ts_id} got {len(green_times)} green durations "
@@ -1431,6 +1461,9 @@ class SumoSimulator(SimulatorAPI):
                     break
                 logic.phases[phase_idx].duration = green_times[i]
             self.sumo.trafficlight.setProgramLogic(ts_id, logic)
+            if pre_state is not None:
+                pre_state["durations"] = [float(ph.duration) for ph in logic.phases]
+                self.replan_log.setdefault(ts_id, []).append(pre_state)
             # Start a fresh cycle so new durations take effect immediately.
             self.sumo.trafficlight.setPhase(ts_id, 0)
         except Exception as e:

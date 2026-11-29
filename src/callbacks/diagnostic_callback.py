@@ -27,6 +27,32 @@ from ray.rllib.policy.sample_batch import SampleBatch
 from ray.rllib.utils.typing import PolicyID
 
 
+# Metric used to rank iterations (stopper patience, checkpoint retention, best result).
+# raw_reward_time_weighted is comparable across cycle lengths; the normalised
+# episode reward is the fallback when the custom metric is missing.
+SELECTION_METRIC = "selection_score"
+PRIMARY_SELECTION_METRIC = ("env_runners", "custom_metrics", "raw_reward_time_weighted_mean")
+FALLBACK_SELECTION_METRIC = ("env_runners", "episode_reward_mean")
+
+
+def _nested_get(result: dict, path):
+    cur = result
+    for key in path:
+        if not isinstance(cur, dict) or key not in cur:
+            return None
+        cur = cur[key]
+    return cur
+
+
+def selection_score(result: dict):
+    """Return ``(score, used_primary)``: raw_reward_time_weighted_mean, else episode_reward_mean."""
+    for path, primary in ((PRIMARY_SELECTION_METRIC, True), (FALLBACK_SELECTION_METRIC, False)):
+        value = _nested_get(result, path)
+        if value is not None and np.isfinite(value):
+            return float(value), primary
+    return float("-inf"), False
+
+
 class DiagnosticCallback(DefaultCallbacks):
     """
     Comprehensive diagnostic callback for MGMQ-PPO training.
@@ -324,6 +350,11 @@ class DiagnosticCallback(DefaultCallbacks):
                 metrics["diag/raw_reward_delta"] = raw_reward_mean - self._last_raw_reward
             self._last_raw_reward = raw_reward_mean
         
+        # Ranking metric for stopper / checkpoint retention / best result.
+        score, used_primary = selection_score(result)
+        metrics[SELECTION_METRIC] = score
+        metrics["selection_score_is_time_weighted"] = float(used_primary)
+
         # Store metrics in result
         result.update(metrics)
         

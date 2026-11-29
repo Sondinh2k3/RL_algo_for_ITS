@@ -128,6 +128,7 @@ training:
   seed: 42
   use_gpu: false
   output_dir: "./results_mgmq"
+  num_to_keep: null # Checkpoints kept by Tune (null = keep all)
 
 # ============================================
 # Reward Configuration

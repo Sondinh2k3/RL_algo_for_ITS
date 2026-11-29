@@ -670,3 +670,85 @@ def test_policy_meta_old_training_config(tmp_path):
     contract = json.loads((tmp_path / "policy_meta.json").read_text())["cycle_contract"]
     assert contract["compat_legacy"] is True
     assert contract["trained_cycle_range_s"] == [150, 150]
+
+
+def _phase_segments(trace, start, end):
+    """[(phase, seconds)] of runs in ``trace`` ({t: phase in effect during (t-1, t]}) over (start, end]."""
+    segs = []
+    for t in range(int(start) + 1, int(end) + 1):
+        ph = trace[float(t)]
+        if segs and segs[-1][0] == ph:
+            segs[-1][1] += 1
+        else:
+            segs.append([ph, 1])
+    return [tuple(s) for s in segs]
+
+
+@pytest.mark.skipif(not SUMO_AVAILABLE, reason="SUMO / leductho network not available")
+def test_sumo_rl_mode_real_phase_durations():
+    """RL mode: each re-plan lands on a cycle boundary and SUMO runs exactly the planned greens."""
+    ts_ids = list(json.loads((ROOT / "network/leductho/intersection_config.json").read_text())["intersections"])
+    per_ts = dict(zip(ts_ids, (90, 120, 145)))
+    env = _leductho_env(
+        cycle_config={"mode": "per_ts", "default": 120, "reference": 120, "per_ts": per_ts},
+        compat_legacy=False, num_seconds=900,
+    )
+    try:
+        sim = env.simulator
+        sim.debug_phase_timing = True
+        obs, _ = env.reset(seed=3)
+        rng = np.random.default_rng(5)
+        done = False
+        while not done:
+            obs, _, dones, _ = env.step({ts: rng.integers(0, 7, size=8) for ts in obs})
+            done = dones["__all__"]
+
+        for ts in ts_ids:
+            cycle = per_ts[ts]
+            log = sim.replan_log[ts]
+            trace = dict(sim.phase_trace[ts])
+            assert len(log) >= 4, (ts, len(log))
+
+            # Before every setPhase(ts, 0): the last phase has fully run out, or
+            # SUMO has just wrapped to phase 0 by itself (elapsed = 0).
+            for entry in log:
+                last = entry["num_phases"] - 1
+                ran_out = entry["phase"] == last and abs(entry["remaining"]) < 1e-6
+                wrapped = entry["phase"] == 0 and abs(entry["elapsed"]) < 1e-6
+                assert ran_out or wrapped, (ts, entry)
+
+            # Three consecutive cycles: real phase durations == plan, total == C_i.
+            for k in range(3):
+                start, nxt = log[k]["t"], log[k + 1]["t"]
+                assert nxt - start == cycle, (ts, start, nxt)
+                segs = _phase_segments(trace, start, start + cycle)
+                durations = log[k]["durations"]
+                assert [p for p, _ in segs] == list(range(len(durations))), (ts, segs)
+                assert [d for _, d in segs] == [int(d) for d in durations], (ts, segs, durations)
+                greens = [segs[i][1] for i in log[k]["green_phase_indices"]]
+                assert greens == log[k]["green_times"], (ts, greens, log[k]["green_times"])
+                assert sum(d for _, d in segs) == cycle
+    finally:
+        env.close()
+
+
+def test_length_weighted_and_time_weighted_loss_rejected():
+    from src.config.config_loader import get_env_config
+
+    cycle = {**RANDOM_CFG, "random": {**RANDOM_CFG["random"], "length_weighted": True}}
+    with pytest.raises(ValueError, match="length_weighted"):
+        get_env_config({"environment": {"cycle": cycle}, "ppo": {"time_weighted_loss": True}})
+    # Either one alone is fine.
+    get_env_config({"environment": {"cycle": cycle}, "ppo": {"time_weighted_loss": False}})
+    get_env_config({"environment": {"cycle": RANDOM_CFG}, "ppo": {"time_weighted_loss": True}})
+
+
+def test_selection_score_prefers_time_weighted():
+    pytest.importorskip("torch")
+    from src.callbacks.diagnostic_callback import selection_score
+
+    full = {"env_runners": {"episode_reward_mean": 5.0,
+                            "custom_metrics": {"raw_reward_time_weighted_mean": 0.7}}}
+    assert selection_score(full) == (0.7, True)
+    assert selection_score({"env_runners": {"episode_reward_mean": 5.0}}) == (5.0, False)
+    assert selection_score({}) == (float("-inf"), False)

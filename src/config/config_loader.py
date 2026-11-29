@@ -161,6 +161,8 @@ def get_training_config(config: Dict[str, Any]) -> Dict[str, Any]:
         "seed": training.get("seed", 42),
         "use_gpu": training.get("use_gpu", False),
         "output_dir": training.get("output_dir", "./results_mgmq"),
+        # None keeps every checkpoint.
+        "num_to_keep": training.get("num_to_keep", None),
     }
 
 
@@ -211,6 +213,12 @@ def get_cycle_config(config: Dict[str, Any]) -> Dict[str, Any]:
         }
     cycle_cfg = normalize_cycle_config(raw, fallback_cycle=cycle_time)
     validate_cycle_config(cycle_cfg)
+    # Both re-weight samples by cycle length; enabling both double-counts it.
+    if cycle_cfg["random"].get("length_weighted") and (config.get("ppo") or {}).get("time_weighted_loss"):
+        raise ValueError(
+            "environment.cycle.random.length_weighted and ppo.time_weighted_loss must not both be "
+            "true: each already compensates for short cycles emitting more samples."
+        )
     return cycle_cfg
 
 

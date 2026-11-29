@@ -61,7 +61,7 @@ from src.config import (
 )
 from src.environment.drl_algo.cycle_schedule import expected_decisions_per_agent
 from src.algorithm.mgmq_ppo import MGMQPPO, MGMQPPOConfig, MGMQPPOTorchPolicy
-from src.callbacks.diagnostic_callback import DiagnosticCallback
+from src.callbacks.diagnostic_callback import DiagnosticCallback, SELECTION_METRIC, selection_score
 
 
 # Register custom MGMQ models with RLlib
@@ -71,6 +71,28 @@ ModelCatalog.register_custom_model("mlp_model", MLPTorchModel)
 
 register_masked_multi_categorical()
 register_masked_dirichlet()
+
+
+def _git_info() -> Dict[str, Any]:
+    """Commit / branch / dirty flag of the code used for this run (best effort)."""
+    import subprocess
+
+    repo = Path(__file__).resolve().parent.parent
+
+    def _git(*args):
+        try:
+            return subprocess.run(
+                ["git", *args], cwd=repo, capture_output=True, text=True, timeout=10, check=True
+            ).stdout.strip()
+        except Exception:
+            return None
+
+    status = _git("status", "--porcelain", "--untracked-files=no")
+    return {
+        "commit": _git("rev-parse", "HEAD"),
+        "branch": _git("rev-parse", "--abbrev-ref", "HEAD"),
+        "dirty": bool(status) if status is not None else None,
+    }
 
 
 def _auto_num_workers() -> int:
@@ -189,8 +211,8 @@ class MGMQStopper(Stopper):
         self.no_improvement_count = 0
     
     def __call__(self, trial_id, result):
-        # Get current reward
-        mean_reward = result.get("env_runners", {}).get("episode_reward_mean", float('-inf'))
+        # raw_reward_time_weighted_mean (fallback: episode_reward_mean)
+        mean_reward, _ = selection_score(result)
         
         # Check for improvement
         if mean_reward > self.best_reward:
@@ -406,6 +428,7 @@ def train_mgmq_ppo(
     use_gpu: bool = False,
     seed: int = 42,
     output_dir: str = "./results_mgmq",
+    num_to_keep: int = None,  # Checkpoints kept by Tune (None = keep all)
     # Resume training from previous experiment
     resume_path: str = None,  # Path to experiment dir to resume from
     # Environment parameters from YAML config
@@ -791,8 +814,10 @@ def train_mgmq_ppo(
                     stop=stopper,
                     checkpoint_config=tune.CheckpointConfig(  # Use tune.CheckpointConfig
                         checkpoint_frequency=checkpoint_interval,
-                        num_to_keep=5,
-                        checkpoint_score_attribute="env_runners/episode_reward_mean",
+                        num_to_keep=num_to_keep,
+                        # raw_reward_time_weighted_mean, fallback episode_reward_mean
+                        # (computed by DiagnosticCallback.on_train_result).
+                        checkpoint_score_attribute=SELECTION_METRIC,
                         checkpoint_score_order="max",
                     ),
                     verbose=1,
@@ -816,6 +841,9 @@ def train_mgmq_ppo(
             "env_config": {k: str(v) if isinstance(v, Path) else v for k, v in env_config.items()},
             "training_status": "in_progress",
             "started_at": datetime.now().isoformat(),
+            "git": _git_info(),
+            "selection_metric": SELECTION_METRIC,
+            "num_to_keep": num_to_keep,
         }
         with open(config_file, "w") as f:
             json.dump(initial_config, f, indent=2)
@@ -831,20 +859,17 @@ def train_mgmq_ppo(
         results = tuner.fit()
         
         # Get best results
-        best_checkpoint = results.get_best_result(
-            metric="env_runners/episode_reward_mean", 
-            mode="max"
-        ).checkpoint
-        best_result = results.get_best_result(
-            metric="env_runners/episode_reward_mean", 
-            mode="max"
-        )
+        best_result = results.get_best_result(metric=SELECTION_METRIC, mode="max")
+        best_checkpoint = best_result.checkpoint
         
         print("\n" + "="*80)
         print("MGMQ-PPO TRAINING COMPLETED")
         print("="*80)
         print(f"Best Checkpoint: {best_checkpoint}")
         best_reward = best_result.metrics.get("env_runners", {}).get("episode_reward_mean", 0)
+        best_score, best_is_tw = selection_score(best_result.metrics)
+        print(f"Best {'raw_reward_time_weighted_mean' if best_is_tw else 'episode_reward_mean (fallback)'}: "
+              f"{best_score:.4f}")
         print(f"Best Episode Reward Mean: {best_reward:.2f}")
         print("="*80 + "\n")
         
@@ -857,6 +882,7 @@ def train_mgmq_ppo(
             "completed_at": datetime.now().isoformat(),
             "best_checkpoint": str(best_checkpoint),
             "best_reward": float(best_reward),
+            "best_selection_score": float(best_score),
         })
         with open(config_file, "w") as f:
             json.dump(existing_config, f, indent=2)
@@ -901,6 +927,8 @@ if __name__ == "__main__":
                         help="Random seed")
     parser.add_argument("--output-dir", type=str, default=None,
                         help="Output directory")
+    parser.add_argument("--num-to-keep", type=int, default=None,
+                        help="Checkpoints to keep (overrides training.num_to_keep; default keeps all)")
     parser.add_argument("--num-seconds", type=int, default=None,
                         help="Simulated seconds per episode (overrides environment.num_seconds)")
     
@@ -1030,6 +1058,7 @@ if __name__ == "__main__":
         use_gpu=args.gpu or training_cfg["use_gpu"],
         seed=args.seed if args.seed is not None else training_cfg["seed"],
         output_dir=args.output_dir or training_cfg["output_dir"],
+        num_to_keep=args.num_to_keep if args.num_to_keep is not None else training_cfg["num_to_keep"],
         resume_path=args.resume,
         # Environment config from YAML
         num_seconds=env_cfg["num_seconds"],
