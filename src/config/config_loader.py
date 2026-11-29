@@ -13,6 +13,11 @@ import json
 from pathlib import Path
 from typing import Dict, Any, Optional
 
+from src.environment.drl_algo.cycle_schedule import (
+    normalize_cycle_config,
+    validate_cycle_config,
+)
+
 
 def load_yaml_config(config_path: str) -> Dict[str, Any]:
     """
@@ -117,6 +122,13 @@ def get_ppo_config(config: Dict[str, Any]) -> Dict[str, Any]:
         "num_sgd_iter": ppo.get("num_sgd_iter", 6),
         "grad_clip": ppo.get("grad_clip", 1.0),
         "lr_schedule": ppo.get("lr_schedule", None),
+        # Heterogeneous-cycle extensions (all off by default = legacy PPO).
+        "smdp_discount": bool(ppo.get("smdp_discount", False)),
+        "smdp_scale_lambda": bool(ppo.get("smdp_scale_lambda", False)),
+        "time_weighted_loss": bool(ppo.get("time_weighted_loss", False)),
+        "group_adv_norm": bool(ppo.get("group_adv_norm", False)),
+        "group_reward_norm": bool(ppo.get("group_reward_norm", False)),
+        "cycle_group_edges": list(ppo.get("cycle_group_edges", [80, 115])),
     }
 
 
@@ -180,10 +192,62 @@ def get_reward_config(config: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def get_cycle_config(config: Dict[str, Any]) -> Dict[str, Any]:
+    """Return the normalised ``environment.cycle`` block.
+
+    Without a ``cycle`` block the legacy single ``cycle_time`` is used for
+    every intersection (``mode: fixed``), which reproduces the old behaviour.
+    Raises ``ValueError`` on an inconsistent config.
+    """
+    env = config.get("environment", {}) or {}
+    cycle_time = int(env.get("cycle_time", 90))
+    raw = env.get("cycle")
+    if raw is None:
+        raw = {
+            "mode": "fixed",
+            "default": cycle_time,
+            "reference": cycle_time,
+            "max_retention_s": max(400, cycle_time),
+        }
+    cycle_cfg = normalize_cycle_config(raw, fallback_cycle=cycle_time)
+    validate_cycle_config(cycle_cfg)
+    return cycle_cfg
+
+
+def build_cycle_override(
+    base_cycle_config: Optional[Dict],
+    cycle_mode: Optional[str] = None,
+    cycle_default: Optional[int] = None,
+    cycle_per_ts: Optional[str] = None,
+) -> Optional[Dict]:
+    """Apply --cycle-mode / --cycle-default / --cycle-per-ts on top of a cycle config.
+
+    Returns ``None`` when no override was requested and there is no base config.
+    """
+    if cycle_mode is None and cycle_default is None and cycle_per_ts is None:
+        return base_cycle_config
+    cfg = dict(base_cycle_config or {})
+    if cycle_mode is not None:
+        cfg["mode"] = cycle_mode
+    if cycle_default is not None:
+        cfg["default"] = int(cycle_default)
+    if cycle_per_ts is not None:
+        cfg["per_ts"] = {str(k): int(v) for k, v in json.loads(cycle_per_ts).items()}
+    largest = max([int(cfg.get("default") or 0), *cfg.get("per_ts", {}).values()] or [0])
+    cfg["max_retention_s"] = max(float(cfg.get("max_retention_s", 400)), float(largest))
+    cfg = normalize_cycle_config(cfg, fallback_cycle=int(cfg.get("default") or 90))
+    validate_cycle_config(cfg)
+    return cfg
+
+
 def get_env_config(config: Dict[str, Any]) -> Dict[str, Any]:
     """Extract environment configuration from loaded config."""
     env = config.get("environment", {})
     rn = env.get("reward_norm", {})
+    has_cycle_block = env.get("cycle") is not None
+    max_green = env.get("max_green", 90)
+    aggregation = dict(env.get("aggregation") or {})
+    aggregation.setdefault("sampling_interval_s", 10)
 
     return {
         "num_seconds": env.get("num_seconds", 8000),
@@ -197,6 +261,15 @@ def get_env_config(config: Dict[str, Any]) -> Dict[str, Any]:
         "green_time_step": env.get("green_time_step", 5),
         "reward_norm_enabled": rn.get("enabled", True),
         "reward_norm_clip": rn.get("clip", 10.0),
+        # Heterogeneous cycles
+        "cycle_config": get_cycle_config(config),
+        "per_ts_constraints": dict(env.get("per_ts_constraints") or {}),
+        "green_time_norm": env.get("green_time_norm", max_green),
+        "aggregation": aggregation,
+        # An old YAML (no `cycle` block) must behave exactly as before.
+        "compat_legacy": bool(env.get("compat_legacy", not has_cycle_block)),
+        "init_green": env.get("init_green", "equal"),
+        "fixed_plan": env.get("fixed_plan", None),
     }
 
 

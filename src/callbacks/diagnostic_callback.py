@@ -109,6 +109,15 @@ class DiagnosticCallback(DefaultCallbacks):
                 # Per-agent calculation
                 n_agents = len(env.ts_ids) if hasattr(env, 'ts_ids') else 16
                 episode.custom_metrics["raw_reward_per_agent"] = raw_sum / max(n_agents, 1)
+
+                # Σ(r · C_i) / num_seconds / N_agents: comparable across cycle
+                # lengths (short cycles emit more reward steps per episode).
+                if hasattr(env, '_episode_raw_reward_tw'):
+                    num_seconds = getattr(env, 'num_seconds', None) or 1
+                    episode.custom_metrics["raw_reward_time_weighted"] = (
+                        float(env._episode_raw_reward_tw) / max(num_seconds, 1) / max(n_agents, 1)
+                    )
+                    env._episode_raw_reward_tw = 0.0
                 
                 # Reset env counter for next episode
                 env._episode_raw_reward = 0.0
@@ -305,6 +314,9 @@ class DiagnosticCallback(DefaultCallbacks):
             metrics["diag/raw_reward_mean"] = raw_reward_mean
         if raw_reward_per_agent is not None:
             metrics["diag/raw_reward_per_agent"] = raw_reward_per_agent
+        raw_reward_tw = custom_metrics.get("raw_reward_time_weighted_mean", None)
+        if raw_reward_tw is not None:
+            metrics["diag/raw_reward_time_weighted"] = raw_reward_tw
         
         # Track raw reward trend
         if raw_reward_mean is not None:

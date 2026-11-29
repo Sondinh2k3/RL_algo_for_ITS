@@ -314,10 +314,26 @@ class ReturnNormalizer:
         self.epsilon = float(epsilon)
         self.clip = clip
         self.rms = RunningMeanStd(shape=())
+        # Optional per-cycle-group return RMS (group 0 aliases ``self.rms``).
+        self.rms_by_group: dict = {0: self.rms}
         # Per-agent discounted-return accumulator.
         self._returns: dict = {}
 
-    def normalize(self, rewards: dict, dones: Optional[dict] = None) -> dict:
+    def _rms_for(self, group) -> RunningMeanStd:
+        if group is None:
+            return self.rms
+        group = int(group)
+        if group not in self.rms_by_group:
+            self.rms_by_group[group] = RunningMeanStd(shape=())
+        return self.rms_by_group[group]
+
+    def normalize(
+        self,
+        rewards: dict,
+        dones: Optional[dict] = None,
+        gammas: Optional[dict] = None,
+        groups: Optional[dict] = None,
+    ) -> dict:
         """Normalize a multi-agent reward dict in-place over one env step.
 
         Args:
@@ -325,23 +341,30 @@ class ReturnNormalizer:
             dones:   optional ``{agent_id: bool}``; on done, the agent's
                      return accumulator is reset *after* the step's update
                      (SB3 convention).
+            gammas:  optional ``{agent_id: γ_i}`` (SMDP discount per agent);
+                     agents missing from it use ``self.gamma``.
+            groups:  optional ``{agent_id: int}`` cycle group; each group keeps
+                     its own return RMS. ``None`` → one shared RMS (legacy).
         """
         # 1) Advance per-agent returns and gather them for a single batch RMS update.
-        return_batch = []
+        return_batch: dict = {}
         per_agent_returns = {}
         for agent_id, reward in rewards.items():
+            gamma = gammas.get(agent_id, self.gamma) if gammas else self.gamma
             r_acc = self._returns.get(agent_id, 0.0)
-            r_acc = self.gamma * r_acc + float(reward)
+            r_acc = gamma * r_acc + float(reward)
             per_agent_returns[agent_id] = r_acc
-            return_batch.append(r_acc)
+            group = groups.get(agent_id) if groups else None
+            return_batch.setdefault(group, []).append(r_acc)
 
-        if return_batch:
-            self.rms.update(np.asarray(return_batch, dtype=np.float64))
+        for group, batch in return_batch.items():
+            self._rms_for(group).update(np.asarray(batch, dtype=np.float64))
 
         # 2) Scale rewards by sqrt(var(returns)). No mean subtraction.
-        std = float(np.sqrt(self.rms.var + self.epsilon))
         normalized: dict = {}
         for agent_id, reward in rewards.items():
+            rms = self._rms_for(groups.get(agent_id) if groups else None)
+            std = float(np.sqrt(rms.var + self.epsilon))
             scaled = float(reward) / std
             if self.clip is not None:
                 scaled = float(np.clip(scaled, -self.clip, self.clip))
@@ -359,12 +382,16 @@ class ReturnNormalizer:
         self._returns.clear()
 
     def get_state(self) -> dict:
-        return {
+        state = {
             "rms": self.rms.get_state(),
             "returns": dict(self._returns),
             "gamma": self.gamma,
             "clip": self.clip,
         }
+        extra = {str(g): r.get_state() for g, r in self.rms_by_group.items() if g != 0}
+        if extra:
+            state["rms_by_group"] = extra
+        return state
 
     def set_state(self, state: dict) -> None:
         if "rms" in state:
@@ -372,4 +399,8 @@ class ReturnNormalizer:
         else:
             # Backwards-compat: a bare RunningMeanStd state dict.
             self.rms.set_state(state)
+        # Old states only carry "rms": it becomes the default group 0.
+        self.rms_by_group = {0: self.rms}
+        for g, rms_state in (state.get("rms_by_group") or {}).items():
+            self._rms_for(int(g)).set_state(rms_state)
         self._returns = dict(state.get("returns", {}))

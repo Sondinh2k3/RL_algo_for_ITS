@@ -25,7 +25,11 @@ import numpy as np
 import ray
 from ray.rllib.algorithms.ppo import PPO, PPOConfig
 from ray.rllib.algorithms.ppo.ppo_torch_policy import PPOTorchPolicy
-from ray.rllib.evaluation.postprocessing import Postprocessing
+from ray.rllib.evaluation.postprocessing import (
+    Postprocessing,
+    compute_advantages,
+    compute_bootstrap_value,
+)
 from ray.rllib.models.action_dist import ActionDistribution
 from ray.rllib.models.modelv2 import ModelV2
 from ray.rllib.policy.sample_batch import SampleBatch
@@ -101,6 +105,71 @@ def _compute_grad_cosine_sim(
 
 logger = logging.getLogger(__name__)
 
+# ---------------------------------------------------------------------------
+# Heterogeneous cycles: SMDP discount + per-trajectory sample weights
+# ---------------------------------------------------------------------------
+
+CYCLE_WEIGHT = "cycle_weight"
+CYCLE_GROUP = "cycle_group"
+
+
+def _extract_cycle_time(sample_batch: SampleBatch, default=None):
+    """First ``info["cycle_time"]`` in the trajectory (``default`` if absent, e.g. dummy batch)."""
+    infos = sample_batch.get(SampleBatch.INFOS)
+    if infos is None:
+        return default
+    for info in infos:
+        if isinstance(info, dict) and info.get("cycle_time") is not None:
+            try:
+                return float(info["cycle_time"])
+            except (TypeError, ValueError):
+                continue
+    return default
+
+
+def _cycle_group(cycle, edges) -> int:
+    """Bucket index of ``cycle`` for ascending ``edges`` (``None`` cycle → 0)."""
+    if cycle is None:
+        return 0
+    return int(sum(1 for e in (edges or []) if cycle >= e))
+
+
+def _compute_gae_with(policy, sample_batch: SampleBatch, gamma: float, lam: float) -> SampleBatch:
+    """``compute_gae_for_sample_batch`` (Ray 2.40-2.44) with explicit gamma / lambda.
+
+    Same steps as RLlib: bootstrap the last value (0 when terminated), then
+    ``compute_advantages``; only the two discount parameters differ.
+    """
+    sample_batch = compute_bootstrap_value(sample_batch, policy)
+
+    vf_preds = np.array(sample_batch[SampleBatch.VF_PREDS])
+    rewards = np.array(sample_batch[SampleBatch.REWARDS])
+    # We need to squeeze out the time dimension if there is one
+    if len(vf_preds.shape) == 2:
+        assert vf_preds.shape == rewards.shape
+        vf_preds = np.squeeze(vf_preds, axis=1)
+        rewards = np.squeeze(rewards, axis=1)
+        squeezed = True
+    else:
+        squeezed = False
+
+    batch = compute_advantages(
+        rollout=sample_batch,
+        last_r=sample_batch[SampleBatch.VALUES_BOOTSTRAPPED][-1],
+        gamma=gamma,
+        lambda_=lam,
+        use_gae=policy.config["use_gae"],
+        use_critic=policy.config.get("use_critic", True),
+        vf_preds=vf_preds,
+        rewards=rewards,
+    )
+
+    if squeezed:
+        batch[Postprocessing.ADVANTAGES] = np.expand_dims(
+            batch[Postprocessing.ADVANTAGES], axis=1
+        )
+    return batch
+
 
 class MGMQPPOTorchPolicy(PPOTorchPolicy):
     """
@@ -143,6 +212,31 @@ class MGMQPPOTorchPolicy(PPOTorchPolicy):
         return self.kl_coeff
 
     @override(PPOTorchPolicy)
+    def postprocess_trajectory(self, sample_batch, other_agent_batches=None, episode=None):
+        """GAE with an SMDP discount γ_i = γ^(C_i / C_ref) for this agent's cycle.
+
+        A trajectory belongs to one agent in one episode, so C_i (and hence
+        γ_i, λ_i and the loss weight w_i = C_i / C_ref) is constant on it.
+        ``cycle_weight`` / ``cycle_group`` columns are always added (also to
+        the dummy batch) so RLlib keeps them in ``train_batch``.
+        """
+        with torch.no_grad():
+            cfg = self.config
+            c_ref = float(cfg.get("cycle_reference") or 0) or None
+            c = _extract_cycle_time(sample_batch, default=c_ref)
+            ratio = (c / c_ref) if (c and c_ref) else 1.0
+            gamma = cfg["gamma"] ** ratio if cfg.get("smdp_discount") else cfg["gamma"]
+            lam = cfg["lambda"] ** ratio if cfg.get("smdp_scale_lambda") else cfg["lambda"]
+            batch = _compute_gae_with(self, sample_batch, gamma, lam)
+            n = batch.count
+            w = ratio if cfg.get("time_weighted_loss") else 1.0
+            batch[CYCLE_WEIGHT] = np.full(n, w, dtype=np.float32)
+            batch[CYCLE_GROUP] = np.full(
+                n, _cycle_group(c, cfg.get("cycle_group_edges")), dtype=np.int64
+            )
+            return batch
+
+    @override(PPOTorchPolicy)
     def loss(
         self,
         model: ModelV2,
@@ -177,6 +271,25 @@ class MGMQPPOTorchPolicy(PPOTorchPolicy):
         else:
             mask = None
             reduce_mean_valid = torch.mean
+
+        # Time-weighted loss: a 60 s agent emits 2.5× the samples of a 150 s
+        # agent, so weight each sample by C_i / C_ref (mean 1 per minibatch).
+        w = (
+            train_batch[CYCLE_WEIGHT]
+            if (self.config.get("time_weighted_loss") and CYCLE_WEIGHT in train_batch)
+            else None
+        )
+        if w is not None:
+            w = w.float()
+            w = w / (w.mean() + 1e-8)
+
+            def wmean(t):
+                if mask is not None:
+                    ww = w * mask
+                    return torch.sum(t * ww) / (torch.sum(ww) + 1e-8)
+                return torch.sum(t * w) / (torch.sum(w) + 1e-8)
+        else:
+            wmean = reduce_mean_valid
 
         prev_action_dist = dist_class(
             train_batch[SampleBatch.ACTION_DIST_INPUTS], model
@@ -215,6 +328,16 @@ class MGMQPPOTorchPolicy(PPOTorchPolicy):
         adv_std = torch.std(raw_advantages)
         # Avoid division by zero
         normalized_advantages = (raw_advantages - adv_mean) / (adv_std + 1e-8)
+
+        # P2 (optional): normalise within each cycle group; groups with fewer
+        # than 8 samples keep the minibatch statistics.
+        if self.config.get("group_adv_norm") and CYCLE_GROUP in train_batch:
+            groups = train_batch[CYCLE_GROUP]
+            for g in torch.unique(groups):
+                sel = groups == g
+                if int(sel.sum()) >= 8:
+                    a = raw_advantages[sel]
+                    normalized_advantages[sel] = (a - a.mean()) / (a.std() + 1e-8)
         
         # Use NORMALIZED advantages for surrogate loss
         surrogate_loss = torch.min(
@@ -260,13 +383,13 @@ class MGMQPPOTorchPolicy(PPOTorchPolicy):
             vf_loss_unclipped = torch.pow(value_fn_out - value_targets, 2.0)
             vf_loss_clipped_pred = torch.pow(v_pred_clipped - value_targets, 2.0)
             vf_loss = torch.max(vf_loss_unclipped, vf_loss_clipped_pred)
-            mean_vf_loss = reduce_mean_valid(vf_loss)
+            mean_vf_loss = wmean(vf_loss)
         else:
             value_fn_out = torch.tensor(0.0).to(surrogate_loss.device)
             mean_vf_loss = torch.tensor(0.0).to(surrogate_loss.device)
 
         total_loss = (
-            reduce_mean_valid(-surrogate_loss - self.entropy_coeff * curr_entropy)
+            wmean(-surrogate_loss - self.entropy_coeff * curr_entropy)
             + self.config["vf_loss_coeff"] * mean_vf_loss
         )
 
@@ -311,6 +434,14 @@ class MGMQPPOTorchPolicy(PPOTorchPolicy):
         model.tower_stats["logp_ratio_mean"] = reduce_mean_valid(logp_ratio)
         model.tower_stats["logp_ratio_max"] = torch.max(logp_ratio)
         model.tower_stats["grad_cosine_policy_value"] = _grad_cos_sim
+        with torch.no_grad():
+            if CYCLE_WEIGHT in train_batch:
+                cw = train_batch[CYCLE_WEIGHT].float()
+                model.tower_stats["cycle_weight_mean"] = cw.mean()
+                model.tower_stats["cycle_weight_std"] = cw.std() if cw.numel() > 1 else torch.tensor(0.0)
+            else:
+                model.tower_stats["cycle_weight_mean"] = torch.tensor(1.0)
+                model.tower_stats["cycle_weight_std"] = torch.tensor(0.0)
 
         return total_loss
 
@@ -367,6 +498,12 @@ class MGMQPPOTorchPolicy(PPOTorchPolicy):
             )
             base_stats["grad_cosine_policy_value"] = torch.mean(
                 torch.stack(self.get_tower_stats("grad_cosine_policy_value"))
+            )
+            base_stats["cycle_weight_mean"] = torch.mean(
+                torch.stack(self.get_tower_stats("cycle_weight_mean"))
+            )
+            base_stats["cycle_weight_std"] = torch.mean(
+                torch.stack(self.get_tower_stats("cycle_weight_std"))
             )
         except Exception:
             pass  # Diagnostic stats may not be available in all cases

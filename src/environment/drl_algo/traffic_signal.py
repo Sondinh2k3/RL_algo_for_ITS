@@ -14,8 +14,10 @@ Design notes:
 
 from __future__ import annotations
 
+import collections
 import copy
 import logging
+import math
 import sys
 from typing import Any, Callable, Dict, List, Optional, Union
 
@@ -48,8 +50,77 @@ if not logger.handlers:
 NUM_STANDARD_PHASES = 8
 MIN_GAP = 2.5            # SUMO default gap
 DEFAULT_AVG_VEH_LEN = 3.0
-SAMPLING_INTERVAL_S = 10  # detector sampling every 10 s
-MAX_HISTORY_SAMPLES = 5   # samples kept per cycle
+SAMPLING_INTERVAL_S = 10  # default detector sampling interval (s)
+MAX_HISTORY_SAMPLES = 5   # samples averaged per cycle in compat_legacy mode
+
+
+def _rebalance_to_total(
+    int_greens: np.ndarray,
+    total: int,
+    min_g: int,
+    max_g: Optional[int],
+) -> np.ndarray:
+    """Clip integer greens to [min_g, max_g] and re-balance to ``sum == total``.
+
+    Seconds are added to the smallest phase that can still grow, and removed
+    from the largest phase still above ``min_g``, one at a time, so the result
+    stays integer and (when feasible) sums exactly to ``total``.
+    """
+    greens = np.maximum(np.asarray(int_greens, dtype=int), min_g)
+    if max_g is not None:
+        greens = np.minimum(greens, max_g)
+
+    n = len(greens)
+    diff = int(total - greens.sum())
+    guard = 0
+    max_iter = 4 * n * max(1, max_g if max_g is not None else total)
+    while diff != 0 and guard < max_iter:
+        if diff > 0:
+            # Need to add seconds → pick phase with smallest value that can still grow
+            added = False
+            for idx in np.argsort(greens):
+                if max_g is None or greens[idx] < max_g:
+                    greens[idx] += 1
+                    diff -= 1
+                    added = True
+                    break
+            if not added:
+                break  # Nowhere to add — stop gracefully
+        else:
+            # Need to remove seconds → pick phase with largest value above min
+            removed = False
+            for idx in np.argsort(-greens):
+                if greens[idx] > min_g:
+                    greens[idx] -= 1
+                    diff += 1
+                    removed = True
+                    break
+            if not removed:
+                break
+        guard += 1
+    return greens
+
+
+def scale_greens_to_total(
+    base_greens: List[float],
+    total: int,
+    min_g: int,
+    max_g: Optional[int],
+) -> List[int]:
+    """Scale ``base_greens`` proportionally to ``total`` seconds (integer, clipped, re-balanced)."""
+    base = np.asarray(base_greens, dtype=float)
+    n = len(base)
+    if n == 0:
+        return []
+    if base.sum() <= 0:
+        base = np.ones(n)
+    scaled = base * (float(total) / base.sum())
+    ints = np.floor(scaled).astype(int)
+    deficit = int(total - ints.sum())
+    if deficit > 0:
+        for idx in np.argsort(scaled - ints)[::-1][:deficit]:
+            ints[idx] += 1
+    return _rebalance_to_total(ints, int(total), int(min_g), max_g).astype(int).tolist()
 
 
 class TrafficSignal:
@@ -107,9 +178,24 @@ class TrafficSignal:
         green_time_step: int = 5,
         enforce_max_green: bool = False,
         fixed_transition_time: Optional[float] = None,
+        green_time_norm: Optional[float] = None,
+        sampling_interval_s: float = float(SAMPLING_INTERVAL_S),
+        max_retention_s: float = 400.0,
+        compat_legacy: bool = True,
+        init_green: str = "equal",
+        native_greens: Optional[List[float]] = None,
     ):
         # Identity & timing
         self.id = ts_id
+        # delta_time / min_green / max_green are this intersection's own values.
+        # compat_legacy=True reproduces the pre-heterogeneous-cycle behaviour
+        # (last-5-samples aggregation, stale neighbour features).
+        self.compat_legacy = bool(compat_legacy)
+        self.green_time_norm = green_time_norm
+        self.sampling_interval_s = float(sampling_interval_s)
+        self.max_retention_s = float(max_retention_s)
+        self.init_green = init_green
+        self.native_greens = list(native_greens) if native_greens is not None else None
         self.data_provider = data_provider
         self.delta_time = delta_time
         self.yellow_time = yellow_time
@@ -141,7 +227,10 @@ class TrafficSignal:
         self.num_discrete_actions = len(self.discrete_deltas)
 
         # Current green times (for observation & discrete adjustment)
-        self._init_equal_green_times()
+        if self.init_green == "native_scaled":
+            self._init_native_scaled_green_times()
+        else:
+            self._init_equal_green_times()
 
         # Detectors
         detectors = detectors or [[], []]
@@ -210,21 +299,30 @@ class TrafficSignal:
             )
 
         assert (self.min_green * self.num_green_phases) <= self.total_green_time, (
-            f"min_green too high for {self.id}: "
+            f"min_green too high for {self.id} (delta_time={self.delta_time}): "
             f"{self.min_green}*{self.num_green_phases} > {self.total_green_time}"
         )
         if self.max_green and self.max_green > 0:
             assert (self.max_green * self.num_green_phases) >= self.total_green_time, (
-                f"max_green too low for {self.id}: "
+                f"max_green too low for {self.id} (delta_time={self.delta_time}): "
                 f"{self.max_green}*{self.num_green_phases} < {self.total_green_time}"
             )
 
         # --- Detector history ---
-        self.detector_history: Dict[str, Dict[str, list]] = {
-            metric: {det: [] for det in self.detectors_e2}
+        # Time-stamped ring buffers; NOT reset at cycle boundaries. Every
+        # buffer is appended at the same instants as ``_sample_times``.
+        self._history_maxlen = int(math.ceil(self.max_retention_s / self.sampling_interval_s)) + 2
+        self._sample_times: collections.deque = collections.deque(maxlen=self._history_maxlen)
+        self.detector_history: Dict[str, Dict[str, collections.deque]] = {
+            metric: {det: collections.deque(maxlen=self._history_maxlen) for det in self.detectors_e2}
             for metric in ("density", "queue", "occupancy", "average_speed")
         }
-        self._last_sampling_time = -SAMPLING_INTERVAL_S
+        self._last_sampling_time = -self.sampling_interval_s
+        if self.compat_legacy:
+            self._reward_history_max = MAX_HISTORY_SAMPLES
+        else:
+            # Keep every sample of the current cycle.
+            self._reward_history_max = int(math.ceil(self.delta_time / self.sampling_interval_s)) + 2
 
         # Observation history for spatio-temporal models
         self.observation_history: List[Any] = []
@@ -274,6 +372,17 @@ class TrafficSignal:
                 self.current_green_times[i] += 1
                 remainder -= 1
             idx += 1
+
+    def _init_native_scaled_green_times(self) -> None:
+        """Start from the original program, scaled to this cycle's green budget."""
+        native = self.native_greens
+        if not native or len(native) != self.num_green_phases or sum(native) <= 0:
+            self._init_equal_green_times()
+            return
+        max_g = int(self.max_green) if self.max_green and self.max_green > 0 else None
+        self.current_green_times = scale_greens_to_total(
+            native, self.total_green_time, int(self.min_green), max_g
+        )
 
     def _setup_reward_fns(self, reward_fn: Union[str, Callable, List]) -> None:
         """Resolve reward function(s) from names or callables."""
@@ -408,37 +517,7 @@ class TrafficSignal:
         # Enforce [min_green, max_green] and rebalance to keep cycle total
         min_g = int(self.min_green)
         max_g = int(self.max_green) if self.max_green and self.max_green > 0 else None
-        int_gt = np.maximum(int_gt, min_g)
-        if max_g is not None:
-            int_gt = np.minimum(int_gt, max_g)
-
-        diff = int(self.total_green_time - int_gt.sum())
-        guard = 0
-        max_iter = 4 * self.num_green_phases * max(1, max_g if max_g is not None else self.total_green_time)
-        while diff != 0 and guard < max_iter:
-            if diff > 0:
-                order = np.argsort(int_gt)
-                added = False
-                for idx in order:
-                    if max_g is None or int_gt[idx] < max_g:
-                        int_gt[idx] += 1
-                        diff -= 1
-                        added = True
-                        break
-                if not added:
-                    break
-            else:
-                order = np.argsort(-int_gt)
-                removed = False
-                for idx in order:
-                    if int_gt[idx] > min_g:
-                        int_gt[idx] -= 1
-                        diff += 1
-                        removed = True
-                        break
-                if not removed:
-                    break
-            guard += 1
+        int_gt = _rebalance_to_total(int_gt, int(self.total_green_time), min_g, max_g)
 
         return int_gt.tolist()
 
@@ -521,43 +600,9 @@ class TrafficSignal:
         min_g = int(self.min_green)
         max_g = int(self.max_green) if self.max_green and self.max_green > 0 else None
 
-        new_green = np.maximum(new_green, min_g)
-        if max_g is not None:
-            new_green = np.minimum(new_green, max_g)
-
         # After clipping, the total may drift. Redistribute 1s at a time on
         # phases that still have headroom, preserving integer granularity.
-        diff = int(self.total_green_time - new_green.sum())
-        if diff != 0:
-            n = self.num_green_phases
-            guard = 0
-            max_iter = 4 * n * (max(1, max_g if max_g is not None else self.total_green_time))
-            while diff != 0 and guard < max_iter:
-                if diff > 0:
-                    # Need to add seconds → pick phase with smallest value that can still grow
-                    order = np.argsort(new_green)
-                    added = False
-                    for idx in order:
-                        if max_g is None or new_green[idx] < max_g:
-                            new_green[idx] += 1
-                            diff -= 1
-                            added = True
-                            break
-                    if not added:
-                        break  # Nowhere to add — stop gracefully
-                else:
-                    # Need to remove seconds → pick phase with largest value above min
-                    order = np.argsort(-new_green)
-                    removed = False
-                    for idx in order:
-                        if new_green[idx] > min_g:
-                            new_green[idx] -= 1
-                            diff += 1
-                            removed = True
-                            break
-                    if not removed:
-                        break
-                guard += 1
+        new_green = _rebalance_to_total(new_green, int(self.total_green_time), min_g, max_g)
 
         result = new_green.astype(int).tolist()
         # Persist for next cycle's baseline and for observation features.
@@ -613,15 +658,18 @@ class TrafficSignal:
     def get_green_time_ratios(self) -> np.ndarray:
         """Return normalised green-time ratios [8] for the 8 standard phases.
 
-        Each value is ``current_green / max_green``, clipped to [0, 1].
+        Each value is ``current_green / green_time_norm`` (a global constant,
+        ``max_green`` when unset), clipped to [0, 1]. Using an absolute scale
+        lets the policy infer the green budget (i.e. the cycle length).
         Invalid phases are 0.
         """
         std_greens = self._actual_to_standard_greens()
         mask = self.get_action_mask()
+        norm = self.green_time_norm if self.green_time_norm else self.max_green
         ratios = np.zeros(NUM_STANDARD_PHASES, dtype=np.float32)
         for i in range(NUM_STANDARD_PHASES):
-            if mask[i] > 0.5 and self.max_green > 0:
-                ratios[i] = np.clip(std_greens[i] / self.max_green, 0.0, 1.0)
+            if mask[i] > 0.5 and norm > 0:
+                ratios[i] = np.clip(std_greens[i] / norm, 0.0, 1.0)
         return ratios
 
     # ------------------------------------------------------------------
@@ -639,6 +687,15 @@ class TrafficSignal:
             self._push_history(obs)
 
         return self._validate_observation(obs)
+
+    def compute_features_snapshot(self, window_s: float) -> np.ndarray:
+        """Vector 56 chiều [48 lane features trên cửa sổ (now - window_s, now] + 8 tỷ lệ xanh hiện hành].
+
+        Does not touch ``observation_history``. Used for neighbour features at
+        the moment *another* agent decides.
+        """
+        from .observations import _build_full_features
+        return _build_full_features(self, window_s=window_s)
 
     def _push_history(self, obs: Any) -> None:
         self.observation_history.append(obs)
@@ -730,11 +787,12 @@ class TrafficSignal:
     # ------------------------------------------------------------------
 
     def update_detectors_history(self) -> None:
-        """Sample detector metrics every ``SAMPLING_INTERVAL_S`` seconds."""
+        """Sample detector metrics every ``sampling_interval_s`` seconds."""
         current_time = self.data_provider.get_sim_time()
-        if current_time - self._last_sampling_time < SAMPLING_INTERVAL_S - 0.1:
+        if current_time - self._last_sampling_time < self.sampling_interval_s - 0.1:
             return
         self._last_sampling_time = current_time
+        self._sample_times.append(float(current_time))
 
         metric_fns = [
             ("density", self._compute_detector_density),
@@ -744,7 +802,7 @@ class TrafficSignal:
         ]
         for det_id in self.detectors_e2:
             for name, fn in metric_fns:
-                self._append_history(self.detector_history[name][det_id], fn(det_id))
+                self.detector_history[name][det_id].append(fn(det_id))
 
         reward_fns = [
             ("halting_vehicles", self._get_total_halting_instant),
@@ -753,7 +811,7 @@ class TrafficSignal:
             ("waiting_time", self._get_waiting_time_from_detectors),
         ]
         for name, fn in reward_fns:
-            self._append_history(self.reward_metrics_history[name], fn())
+            self._append_history(self.reward_metrics_history[name], fn(), self._reward_history_max)
 
     @staticmethod
     def _append_history(buf: list, value: float, max_size: int = MAX_HISTORY_SAMPLES) -> None:
@@ -838,7 +896,7 @@ class TrafficSignal:
             try:
                 jam = self.data_provider.get_detector_jam_length(det_id)
                 if jam > 0:
-                    total += (jam / (MIN_GAP + self.avg_veh_length)) * SAMPLING_INTERVAL_S
+                    total += (jam / (MIN_GAP + self.avg_veh_length)) * self.sampling_interval_s
             except Exception:
                 pass
         return total
@@ -855,6 +913,27 @@ class TrafficSignal:
         valid = arr[np.isfinite(arr)]
         return float(np.mean(valid)) if len(valid) else fallback
 
+    @classmethod
+    def _window_mean(cls, values, times, window_s: float, now: float, fallback: float) -> float:
+        """Trung bình các mẫu có (now - window_s) < t <= now. Không có mẫu nào → fallback."""
+        lo = now - window_s + 1e-6
+        selected = []
+        # values and times are appended together, so their tails are aligned.
+        for v, t in zip(reversed(values), reversed(times)):
+            if t <= lo:
+                break
+            if t <= now + 1e-6:
+                selected.append(v)
+        return cls._safe_mean(selected, fallback)
+
+    def _history_mean(self, hist, fallback: float, window_s: Optional[float] = None) -> float:
+        """Aggregate one detector buffer: last-5 (legacy) or time window (default: own cycle)."""
+        if self.compat_legacy:
+            return self._safe_mean(list(hist)[-MAX_HISTORY_SAMPLES:], fallback)
+        window_s = window_s or self.delta_time
+        now = self.data_provider.get_sim_time()
+        return self._window_mean(hist, self._sample_times, window_s, now, fallback)
+
     def get_aggregated_halting_vehicles(self) -> float:
         h = self.reward_metrics_history.get("halting_vehicles", [])
         return self._safe_mean(h) if h else float(self.get_total_halting_veh_by_detectors())
@@ -863,12 +942,12 @@ class TrafficSignal:
         h = self.reward_metrics_history.get("total_queued", [])
         return self._safe_mean(h) if h else float(self.get_total_queued())
 
-    def get_aggregated_occupancy(self) -> float:
+    def get_aggregated_occupancy(self, window_s: Optional[float] = None) -> float:
         total, count = 0.0, 0
         for det_id in self.detectors_e2:
             hist = self.detector_history.get("occupancy", {}).get(det_id, [])
             if hist:
-                total += self._safe_mean(hist)
+                total += self._history_mean(hist, 0.0, window_s)
                 count += 1
         if count:
             return min(1.0, total / count)
@@ -898,24 +977,26 @@ class TrafficSignal:
     # Lane-level getters (for observation functions)
     # ------------------------------------------------------------------
 
-    def get_lanes_density_by_detectors(self) -> List[float]:
-        return self._get_detector_metric("density")
+    def get_lanes_density_by_detectors(self, window_s: Optional[float] = None) -> List[float]:
+        return self._get_detector_metric("density", window_s=window_s)
 
-    def get_lanes_queue_by_detectors(self) -> List[float]:
-        return self._get_detector_metric("queue")
+    def get_lanes_queue_by_detectors(self, window_s: Optional[float] = None) -> List[float]:
+        return self._get_detector_metric("queue", window_s=window_s)
 
-    def get_lanes_occupancy_by_detectors(self) -> List[float]:
-        return self._get_detector_metric("occupancy")
+    def get_lanes_occupancy_by_detectors(self, window_s: Optional[float] = None) -> List[float]:
+        return self._get_detector_metric("occupancy", window_s=window_s)
 
-    def get_lanes_average_speed_by_detectors(self) -> List[float]:
-        return self._get_detector_metric("average_speed", fallback=1.0)
+    def get_lanes_average_speed_by_detectors(self, window_s: Optional[float] = None) -> List[float]:
+        return self._get_detector_metric("average_speed", fallback=1.0, window_s=window_s)
 
-    def _get_detector_metric(self, metric: str, fallback: float = 0.0) -> List[float]:
+    def _get_detector_metric(
+        self, metric: str, fallback: float = 0.0, window_s: Optional[float] = None
+    ) -> List[float]:
         result = []
         for det_id in self.detectors_e2:
             hist = self.detector_history[metric].get(det_id, [])
             if hist:
-                result.append(float(np.clip(self._safe_mean(hist, fallback), 0.0, 1.0)))
+                result.append(float(np.clip(self._history_mean(hist, fallback, window_s), 0.0, 1.0)))
             else:
                 result.append(fallback)
         return result

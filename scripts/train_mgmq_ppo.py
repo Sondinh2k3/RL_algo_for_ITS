@@ -54,10 +54,12 @@ from src.config import (
     get_training_config,
     get_reward_config,
     get_env_config,
+    get_cycle_config,
     get_network_config,
     get_history_length,
     is_local_gnn_enabled,
 )
+from src.environment.drl_algo.cycle_schedule import expected_decisions_per_agent
 from src.algorithm.mgmq_ppo import MGMQPPO, MGMQPPOConfig, MGMQPPOTorchPolicy
 from src.callbacks.diagnostic_callback import DiagnosticCallback
 
@@ -80,6 +82,24 @@ def _auto_num_workers() -> int:
     return max(1, min((os.cpu_count() or 4) - 2, 8))
 
 
+def _native_cycles_from_net(net_file: Optional[str], ts_ids) -> Dict[str, float]:
+    """Total tlLogic duration per traffic light, read from the .net.xml (best effort)."""
+    if not net_file or not Path(net_file).exists():
+        return {}
+    try:
+        import xml.etree.ElementTree as ET
+        wanted = set(ts_ids or [])
+        cycles = {}
+        for tl in ET.parse(net_file).getroot().iter("tlLogic"):
+            tl_id = tl.get("id")
+            if wanted and tl_id not in wanted:
+                continue
+            cycles[tl_id] = sum(float(p.get("duration", 0)) for p in tl.iter("phase"))
+        return cycles
+    except Exception:
+        return {}
+
+
 def derive_runtime_scaling(
     num_agents: int,
     num_seconds: int,
@@ -87,6 +107,9 @@ def derive_runtime_scaling(
     scaling_cfg: Dict[str, Any],
     num_iterations_cfg: Any,
     num_workers_cfg: Any,
+    cycle_cfg: Optional[Dict[str, Any]] = None,
+    ts_ids=None,
+    net_file: Optional[str] = None,
 ) -> Dict[str, int]:
     """Derive batch / minibatch / iteration count from network shape.
 
@@ -94,15 +117,28 @@ def derive_runtime_scaling(
     num_workers, episode_steps, episodes_per_iter.
 
     The scaling rules:
-        train_batch_size = num_agents · T_episode · target_episodes_per_iter
+        train_batch_size = num_agents · E[decisions per agent] · target_episodes_per_iter
         minibatch_size   = train_batch_size // minibatch_per_iter
         num_iterations   = ceil(target_agent_steps / train_batch_size)
+
+    With heterogeneous cycles each agent decides every C_i seconds, so the
+    per-agent decision count is an expectation over the cycle schedule.
     """
-    episode_steps = max(1, num_seconds // max(1, cycle_time))
+    if cycle_cfg is None:
+        cycle_cfg = {"mode": "fixed", "default": int(cycle_time), "reference": int(cycle_time)}
+    native = _native_cycles_from_net(net_file, ts_ids) if cycle_cfg.get("mode") == "native" else None
+    expected_decisions = expected_decisions_per_agent(
+        cycle_cfg, num_seconds, ts_ids=ts_ids, native_cycles=native
+    )
+    episode_steps = max(1, int(math.floor(expected_decisions)))
     default_eps = max(1, int(scaling_cfg["target_episodes_per_iter"]))
     # Use a larger episode multiplier only for tiny networks (<=3 agents).
     episodes_per_iter = default_eps if num_agents <= 3 else 2
-    train_batch_size = num_agents * episode_steps * episodes_per_iter
+    if cycle_cfg.get("mode", "fixed") == "fixed":
+        # Bit-identical to the legacy formula.
+        train_batch_size = num_agents * episode_steps * episodes_per_iter
+    else:
+        train_batch_size = max(1, int(round(num_agents * expected_decisions * episodes_per_iter)))
 
     mb_per_iter = max(1, int(scaling_cfg["minibatch_per_iter"]))
     minibatch_size = max(1, train_batch_size // mb_per_iter)
@@ -126,6 +162,7 @@ def derive_runtime_scaling(
         "num_iterations": num_iterations,
         "num_workers": num_workers,
         "episode_steps": episode_steps,
+        "expected_decisions": expected_decisions,
         "episodes_per_iter": episodes_per_iter,
     }
 
@@ -256,6 +293,8 @@ def create_mgmq_ppo_config(
     use_gpu: bool = False,
     custom_model_name: str = "mgmq_model",
     lr_schedule: list = None,
+    ppo_cfg: Optional[Dict[str, Any]] = None,
+    cycle_cfg: Optional[Dict[str, Any]] = None,
 ) -> PPOConfig:
     """
     Create PPO config with MGMQ custom model.
@@ -336,6 +375,15 @@ def create_mgmq_ppo_config(
     # Without this, kl_coeff can decay to 0 via adaptive KL halving,
     # disabling the trust-region constraint entirely.
     config["kl_coeff_floor"] = kl_coeff_floor
+
+    # Heterogeneous-cycle PPO extensions (read by MGMQPPOTorchPolicy).
+    ppo_cfg = ppo_cfg or {}
+    config["smdp_discount"] = bool(ppo_cfg.get("smdp_discount", False))
+    config["smdp_scale_lambda"] = bool(ppo_cfg.get("smdp_scale_lambda", False))
+    config["time_weighted_loss"] = bool(ppo_cfg.get("time_weighted_loss", False))
+    config["group_adv_norm"] = bool(ppo_cfg.get("group_adv_norm", False))
+    config["cycle_reference"] = float((cycle_cfg or {}).get("reference") or 0.0)
+    config["cycle_group_edges"] = list(ppo_cfg.get("cycle_group_edges", [80, 115]))
     
     # Add diagnostic callback for comprehensive training monitoring
     config.callbacks(DiagnosticCallback)
@@ -406,6 +454,14 @@ def train_mgmq_ppo(
     normalize_reward: bool = True,   # Scale-only return-based normalization
     clip_rewards: float = 10.0,      # Clip normalized rewards to [-clip, +clip]
     vf_share_coeff: float = 1.0,     # 1.0 = shared encoder (baseline), 0.0 = detach value
+    # Heterogeneous cycles
+    cycle_config: dict = None,       # Normalised `environment.cycle` block (None → fixed cycle_time)
+    per_ts_constraints: dict = None,
+    green_time_norm: float = None,
+    aggregation: dict = None,
+    compat_legacy: bool = True,
+    init_green: str = "equal",
+    ppo_cfg: dict = None,            # Extra PPO keys: smdp_discount, time_weighted_loss, ...
 ):
     """
     Main training function for MGMQ-PPO.
@@ -495,6 +551,16 @@ def train_mgmq_ppo(
         print(f"  Local GNN: ENABLED (neighbors={max_neighbors})")
     print(f"  normalize_reward: {normalize_reward}, clip_rewards: {clip_rewards}")
     print(f"  vf_share_coeff: {vf_share_coeff}")
+    if cycle_config is None:
+        cycle_config = {"mode": "fixed", "default": int(cycle_time), "reference": int(cycle_time)}
+    ppo_cfg = ppo_cfg or {}
+    print("-"*80)
+    print("Cycle schedule:")
+    print(f"  mode={cycle_config.get('mode')}, default={cycle_config.get('default')}, "
+          f"reference={cycle_config.get('reference')}, compat_legacy={compat_legacy}")
+    print(f"  smdp_discount={ppo_cfg.get('smdp_discount', False)}, "
+          f"time_weighted_loss={ppo_cfg.get('time_weighted_loss', False)}, "
+          f"group_adv_norm={ppo_cfg.get('group_adv_norm', False)}")
     print("="*80 + "\n")
     
     # Initialize Ray with memory-efficient settings
@@ -597,6 +663,19 @@ def train_mgmq_ppo(
             "reward_norm_gamma": gamma,
             # Resume training will reload RMS state + return accumulators here.
             "normalizer_state_file": str(output_dir / experiment_name / "normalizer_state.json"),
+            # Per-intersection cycles (see docs/Heterogeneous_Cycles.md)
+            "cycle_config": cycle_config,
+            "per_ts_constraints": per_ts_constraints or {},
+            "green_time_norm": green_time_norm,
+            "aggregation": aggregation or {"sampling_interval_s": 10},
+            "compat_legacy": compat_legacy,
+            "init_green": init_green,
+            "cycle_seed": seed,
+            # SMDP return discount for the reward normalizer must match PPO.
+            "reward_norm_smdp": bool(ppo_cfg.get("smdp_discount", False)),
+            "cycle_reference": cycle_config.get("reference"),
+            "group_reward_norm": bool(ppo_cfg.get("group_reward_norm", False)),
+            "cycle_group_edges": list(ppo_cfg.get("cycle_group_edges", [80, 115])),
         }
         
         # MGMQ model configuration
@@ -660,6 +739,8 @@ def train_mgmq_ppo(
             use_gpu=use_gpu,
             custom_model_name=custom_model_name,
             # lr_schedule=lr_schedule,
+            ppo_cfg=ppo_cfg,
+            cycle_cfg=cycle_config,
         )
         
         # Create stopper
@@ -820,6 +901,8 @@ if __name__ == "__main__":
                         help="Random seed")
     parser.add_argument("--output-dir", type=str, default=None,
                         help="Output directory")
+    parser.add_argument("--num-seconds", type=int, default=None,
+                        help="Simulated seconds per episode (overrides environment.num_seconds)")
     
     # Resume training argument
     parser.add_argument("--resume", type=str, default=None,
@@ -892,15 +975,22 @@ if __name__ == "__main__":
     
     # Get environment configuration from YAML
     env_cfg = get_env_config(config)
+    if args.num_seconds is not None:
+        env_cfg["num_seconds"] = int(args.num_seconds)
+    cycle_cfg = env_cfg["cycle_config"]
     scaling_cfg = get_scaling_config(config)
 
     # Derive batch size, minibatch size, num_iterations and num_workers from
     # network shape so the same YAML works across networks of any size.
-    num_agents_for_scaling = len(get_network_ts_ids(network_cfg["network_name"]))
+    ts_ids_for_scaling = get_network_ts_ids(network_cfg["network_name"])
+    num_agents_for_scaling = len(ts_ids_for_scaling)
     runtime = derive_runtime_scaling(
         num_agents=num_agents_for_scaling,
         num_seconds=env_cfg["num_seconds"],
         cycle_time=env_cfg["cycle_time"],
+        cycle_cfg=cycle_cfg,
+        ts_ids=ts_ids_for_scaling,
+        net_file=network_cfg["net_file"],
         scaling_cfg=scaling_cfg,
         num_iterations_cfg=(
             args.iterations if args.iterations is not None else training_cfg["num_iterations"]
@@ -918,6 +1008,11 @@ if __name__ == "__main__":
         f"minibatch_size={runtime['minibatch_size']}, "
         f"num_iterations={runtime['num_iterations']}, "
         f"num_workers={runtime['num_workers']}"
+    )
+    print(
+        f"[runtime] cycle mode={cycle_cfg['mode']}, default={cycle_cfg['default']}, "
+        f"reference={cycle_cfg['reference']}, "
+        f"E[decisions/agent/episode]={runtime['expected_decisions']:.2f}"
     )
 
     train_mgmq_ppo(
@@ -977,5 +1072,12 @@ if __name__ == "__main__":
         normalize_reward=(not args.no_normalize_reward) and env_cfg["reward_norm_enabled"],
         clip_rewards=args.clip_rewards if args.clip_rewards is not None else env_cfg["reward_norm_clip"],
         vf_share_coeff=args.vf_share_coeff if args.vf_share_coeff is not None else mgmq_cfg.get("vf_share_coeff", 1.0),
+        cycle_config=cycle_cfg,
+        per_ts_constraints=env_cfg["per_ts_constraints"],
+        green_time_norm=env_cfg["green_time_norm"],
+        aggregation=env_cfg["aggregation"],
+        compat_legacy=env_cfg["compat_legacy"],
+        init_green=env_cfg["init_green"],
+        ppo_cfg=ppo_cfg,
     )
 

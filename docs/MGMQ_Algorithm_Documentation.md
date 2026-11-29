@@ -239,26 +239,35 @@ $$R_{occ} = -3.0 \times \text{Aggregated Occupancy}$$
 
 ### 5.1. Detector History Sampling
 
-Dữ liệu được thu thập định kỳ mỗi `sampling_interval_s = 10s`:
+Dữ liệu được thu thập định kỳ mỗi `sampling_interval_s = 10s` (`environment.aggregation.sampling_interval_s`).
+Mỗi nút giao `i` có chu kỳ riêng `C_i` (`delta_time` của `TrafficSignal`), xem [Heterogeneous_Cycles.md](Heterogeneous_Cycles.md):
 
 ```
-Cycle (delta_time = 90s)
-|--- sample 1 (t=10s) ---|--- sample 2 (t=20s) ---|--- ... ---|--- sample 9 (t=90s) ---|
+Cycle của nút i (C_i = 150s), quyết định tại t = 150
+|-- t=1 --|-- t=11 --|-- ... --|-- t=141 --|   → 15 mẫu trong cửa sổ (0, 150]
 ```
 
-Mỗi sample lưu 4 metrics: `density`, `queue`, `occupancy`, `speed` cho mỗi detector.
+Mỗi sample lưu 4 metrics: `density`, `queue`, `occupancy`, `speed` cho mỗi detector, kèm thời điểm lấy mẫu.
+Bộ đệm mẫu là ring buffer theo thời gian (`cycle.max_retention_s`, mặc định 400s) và **không** bị xóa ở ranh giới chu kỳ.
 
 ### 5.2. Aggregation Functions
 
-Khi tính reward cuối cycle, các mẫu được aggregate:
+Feature của state (48 lane features) là **trung bình mọi mẫu trong toàn bộ chu kỳ vừa qua của nút**,
+tức cửa sổ `(now − C_i, now]`. Feature của nút lân cận được tính trên **cùng cửa sổ thời gian của nút đang quyết định**.
+
+Reward tổng hợp các metric của chu kỳ hiện tại (`reward_metrics_history`, reset ở ranh giới chu kỳ, giữ toàn bộ mẫu của chu kỳ):
 
 | Metric | Aggregation | Lý do |
 |--------|-------------|-------|
 | Halting Vehicles | **Mean** | Phản ánh trạng thái trung bình |
 | Queue Length | **Mean** | Ổn định hơn max |
 | Average Speed | **Mean** | Tốc độ đại diện |
-| Waiting Time | **Sum** | Tích lũy thời gian chờ |
+| Waiting Time | **Mean** (mỗi mẫu đã nhân `sampling_interval_s`) | Thời gian chờ đại diện trong chu kỳ |
 | Occupancy | **Mean** | Độ bão hòa trung bình |
+
+> **Chế độ legacy** (`environment.compat_legacy: true`, tự bật khi YAML không có khối `cycle`):
+> giữ đúng hành vi cũ — feature và reward chỉ lấy trung bình **5 mẫu cuối** (~50s cuối chu kỳ),
+> feature lân cận lấy từ lần quyết định gần nhất của chính nút lân cận. Dùng để eval checkpoint cũ.
 
 ---
 

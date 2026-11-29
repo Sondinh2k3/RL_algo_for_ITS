@@ -85,6 +85,14 @@ ppo:
   num_sgd_iter: 6
   grad_clip: 1.0
 
+  # Heterogeneous cycles (see docs/Heterogeneous_Cycles.md)
+  smdp_discount: true          # γ_i = γ^(C_i / C_ref)
+  smdp_scale_lambda: false     # nếu true: λ_i = λ^(C_i / C_ref)
+  time_weighted_loss: true     # trọng số mẫu w = C_i / C_ref (chuẩn hóa mean = 1 trong minibatch)
+  group_adv_norm: false        # P2: chuẩn hóa advantage theo nhóm chu kỳ
+  group_reward_norm: false     # P2: chuẩn hóa reward theo nhóm chu kỳ
+  cycle_group_edges: [80, 115] # nhóm 0: C < 80; nhóm 1: 80 ≤ C < 115; nhóm 2: C ≥ 115
+
 # ============================================
 # Batch / Iteration Scaling
 # ============================================
@@ -149,7 +157,7 @@ environment:
   num_seconds: 3600
   max_green: 90
   min_green: 15
-  cycle_time: 150
+  cycle_time: 150              # LEGACY. Dùng khi không có khối `cycle` bên dưới.
   yellow_time: 3
   time_to_teleport: 500
   use_phase_standardizer: true
@@ -164,6 +172,48 @@ environment:
   reward_norm:
     enabled: true
     clip: 10.0
+
+  # ------------------------------------------------------------------
+  # Per-intersection cycle lengths
+  # ------------------------------------------------------------------
+  cycle:
+    # fixed  : mọi nút dùng `default` (giống hành vi cũ)
+    # native : mỗi nút dùng tổng duration của tlLogic gốc trong .net.xml
+    # per_ts : lấy từ `per_ts`, nút không có trong danh sách dùng `default`
+    # random : bốc ngẫu nhiên mỗi episode (dùng khi TRAIN)
+    mode: random
+    default: 120
+    reference: 120             # C_ref, dùng cho discount SMDP và trọng số loss
+    per_ts: {}                 # ví dụ {"A0": 90, "A1": 120}
+    random:
+      choices: [60, 75, 90, 100, 105, 120, 135, 145, 150]  # hoặc dùng min/max/step
+      min: null
+      max: null
+      step: 5
+      homogeneous_prob: 0.2    # xác suất một episode cho MỌI nút cùng một chu kỳ
+      native_prob: 0.1         # xác suất một episode dùng chu kỳ gốc cho mọi nút
+      length_weighted: false   # true: P(C) ∝ C (cách thay thế cho time_weighted_loss, không bật cả hai)
+    max_retention_s: 400       # độ dài bộ đệm mẫu detector (phải ≥ chu kỳ lớn nhất)
+
+  # Ràng buộc riêng từng nút (tùy chọn). Nút không khai báo dùng min_green/max_green chung.
+  per_ts_constraints: {}       # ví dụ {"A0": {"min_green": 10, "max_green": 80}}
+
+  # Hằng số TOÀN CỤC để chuẩn hóa feature tỷ lệ xanh: ratio = green / green_time_norm.
+  # Mặc định bằng max_green để tương thích checkpoint cũ (đang train với max_green = 90).
+  green_time_norm: 90
+
+  aggregation:
+    sampling_interval_s: 10    # lấy mẫu detector mỗi 10s
+
+  # true: tái tạo CHÍNH XÁC hành vi cũ (trung bình 5 mẫu cuối, feature lân cận lấy từ
+  # lần quyết định trước của nút lân cận, thứ tự hướng lân cận cũ). Dùng để eval checkpoint cũ.
+  compat_legacy: false
+
+  init_green: equal            # equal | native_scaled
+
+  # Baseline fixed-time (fixed_ts=True): native | scaled_native.
+  # null → scaled_native (hoặc native khi compat_legacy=true).
+  fixed_plan: null
   # ------------------------------------------------------------------
   # Action modes reference
   # ------------------------------------------------------------------

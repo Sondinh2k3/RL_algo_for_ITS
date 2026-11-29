@@ -24,6 +24,11 @@ from sim.Sumo_sim import SumoSimulator
 from preprocessing.observation_normalizer import RunningMeanStd, ReturnNormalizer
 
 
+def cycle_group(cycle: float, edges: List[float]) -> int:
+    """Bucket index of ``cycle`` given ascending ``edges`` (e.g. [80, 115] → 0/1/2)."""
+    return int(sum(1 for e in (edges or []) if cycle >= e))
+
+
 class SumoEnvironment(gym.Env):
     """SUMO Environment for Traffic Signal Control.
 
@@ -108,6 +113,20 @@ class SumoEnvironment(gym.Env):
         normalizer_state_file: Optional[str] = None,  # Path to load normalizer state from (for resume)
         action_mode: str = "ratio",  # "ratio", "cycle_level_continuous", or "discrete_adjustment"
         green_time_step: int = 5,  # Step size for discrete adjustment mode
+        cycle_config: Optional[dict] = None,  # Per-intersection cycles (None → every node uses cycle_time)
+        per_ts_constraints: Optional[dict] = None,  # {ts_id: {"min_green": .., "max_green": ..}}
+        green_time_norm: Optional[float] = None,  # Global green-ratio feature scale (None → max_green)
+        aggregation: Optional[dict] = None,  # {"sampling_interval_s": 10}
+        compat_legacy: bool = True,  # Reproduce the pre-heterogeneous-cycle behaviour exactly
+        init_green: str = "equal",  # "equal" | "native_scaled"
+        fixed_plan: Optional[str] = None,  # fixed_ts baseline plan: "native" | "scaled_native"
+        worker_index: int = 0,  # RLlib EnvContext.worker_index (seeds the cycle scheduler)
+        vector_index: int = 0,  # RLlib EnvContext.vector_index
+        cycle_seed: Optional[int] = None,  # Base seed for the cycle scheduler (default: sumo_seed)
+        reward_norm_smdp: bool = False,  # Discount the return RMS with γ^(C_i / C_ref)
+        cycle_reference: Optional[float] = None,  # C_ref for reward_norm_smdp (default: cycle_config.reference)
+        group_reward_norm: bool = False,  # Separate return RMS per cycle group
+        cycle_group_edges: Optional[List[float]] = None,  # Cycle-group bucket edges
     ) -> None:
         """Initialize the environment."""
         assert render_mode is None or render_mode in self.metadata["render_modes"], "Invalid render mode."
@@ -119,20 +138,37 @@ class SumoEnvironment(gym.Env):
         self._route = route_file
         self.use_gui = use_gui
 
-        assert cycle_time > yellow_time, "Cycle time must be at least greater than yellow time."
-        assert cycle_time > min_green, "Cycle time must be at least greater than min green time."
+        if cycle_config is None:
+            cycle_config = {"mode": "fixed", "default": int(cycle_time), "reference": int(cycle_time)}
+        cycle_config = dict(cycle_config)
+        cycle_config.setdefault("default", int(cycle_time))
+        cycle_config.setdefault("reference", cycle_config["default"])
+        self.cycle_config = cycle_config
+
+        # Global checks apply to a single shared cycle only; per-node feasibility
+        # is checked by CycleScheduler / TrafficSignal.
+        if cycle_config.get("mode", "fixed") == "fixed":
+            fixed_cycle = int(cycle_config["default"])
+            assert fixed_cycle > yellow_time, "Cycle time must be at least greater than yellow time."
+            assert fixed_cycle > min_green, "Cycle time must be at least greater than min green time."
         assert max_green > min_green, "Max green time must be greater than min green time."
         
-        # IMPORTANT: delta_time (time between actions) MUST equal cycle_time
-        # This ensures agent makes exactly one decision per traffic light cycle
+        # IMPORTANT: delta_time (time between actions) equals each node's own
+        # cycle. self.delta_time / self.cycle_time are kept for compatibility
+        # only and hold the reference cycle C_ref, NOT a cycle shared by all agents.
         if delta_time is not None and delta_time != cycle_time:
             print(f"Warning: delta_time ({delta_time}) is ignored. Using cycle_time ({cycle_time}) as time between actions.")
-        delta_time = cycle_time  # Force delta_time = cycle_time
 
         self.begin_time = begin_time
+        self.num_seconds = num_seconds
         self.sim_max_time = begin_time + num_seconds
-        self.delta_time = cycle_time  # seconds on sumo at each step (MUST equal cycle_time)
-        self.cycle_time = cycle_time
+        self.delta_time = cycle_config["reference"]
+        self.cycle_time = cycle_config["reference"]
+        self.worker_index = int(worker_index or 0)
+        self.vector_index = int(vector_index or 0)
+        if cycle_seed is None:
+            cycle_seed = int(sumo_seed) if str(sumo_seed).lstrip("-").isdigit() else 0
+        self._cycle_seed_base = int(cycle_seed)
         self.max_depart_delay = max_depart_delay  # Max wait time to insert a vehicle
         self.waiting_time_memory = waiting_time_memory  # Number of seconds to remember the waiting time of a vehicle (see https://sumo.dlr.de/pydoc/traci._vehicle.html#VehicleDomain-getAccumulatedWaitingTime)
         self.time_to_teleport = time_to_teleport
@@ -184,6 +220,15 @@ class SumoEnvironment(gym.Env):
             fixed_ts=self.fixed_ts, # Pass fixed_ts flag to Simulator
             action_mode=action_mode,  # Action mode for TrafficSignal
             green_time_step=green_time_step,  # Step size for discrete adjustment
+            cycle_config=self.cycle_config,
+            per_ts_constraints=per_ts_constraints,
+            green_time_norm=green_time_norm,
+            aggregation=aggregation,
+            compat_legacy=compat_legacy,
+            init_green=init_green,
+            fixed_plan=fixed_plan,
+            # Distinct but reproducible cycle draws per (seed, worker, vector env).
+            cycle_seed=(self._cycle_seed_base, self.worker_index, self.vector_index),
         )
         
         # Initialize simulator and get initial state
@@ -227,6 +272,13 @@ class SumoEnvironment(gym.Env):
         self.normalize_reward = normalize_reward
         self.clip_rewards = clip_rewards
         self._normalizer_state_file = normalizer_state_file  # Store path for periodic saving
+        self.reward_norm_gamma = reward_norm_gamma
+        self.reward_norm_smdp = bool(reward_norm_smdp)
+        self.cycle_reference = float(cycle_reference or self.cycle_config["reference"])
+        self.group_reward_norm = bool(group_reward_norm)
+        self.cycle_group_edges = list(cycle_group_edges or [80, 115])
+        self._episode_raw_reward = 0.0
+        self._episode_raw_reward_tw = 0.0
         if self.normalize_reward:
             self.reward_normalizer = ReturnNormalizer(
                 gamma=reward_norm_gamma,
@@ -272,6 +324,7 @@ class SumoEnvironment(gym.Env):
         # Reset simulator with new seed if provided
         if seed is not None:
             self.sumo_seed = seed
+            self.simulator.cycle_scheduler.reseed((int(seed), self.worker_index, self.vector_index))
             
         # Reset simulation and get initial observations
         observations = self.simulator.reset(seed=seed)
@@ -283,6 +336,7 @@ class SumoEnvironment(gym.Env):
 
         # Reset episode raw reward accumulator (used by DiagnosticCallback and eval scripts)
         self._episode_raw_reward = 0.0
+        self._episode_raw_reward_tw = 0.0
 
         # Clear per-agent return accumulators so the new episode starts at R=0.
         # The RMS itself is *not* reset — it is meant to track stats across
@@ -334,8 +388,17 @@ class SumoEnvironment(gym.Env):
         # mean shift). The ReturnNormalizer accumulates per-agent discounted
         # returns, runs RMS over those returns, and divides each reward by
         # sqrt(var(R)). Network-agnostic by construction.
+        cycles = self.simulator.get_cycle_times()
         if self.normalize_reward:
-            rewards = self.reward_normalizer.normalize(rewards, dones=dones)
+            gammas = groups = None
+            if self.reward_norm_smdp:
+                gammas = {
+                    ts: self.reward_norm_gamma ** (cycles.get(ts, self.cycle_reference) / self.cycle_reference)
+                    for ts in rewards
+                }
+            if self.group_reward_norm:
+                groups = {ts: cycle_group(cycles.get(ts, self.cycle_reference), self.cycle_group_edges) for ts in rewards}
+            rewards = self.reward_normalizer.normalize(rewards, dones=dones, gammas=gammas, groups=groups)
         
         # Update internal state
         self.observations = observations
@@ -344,20 +407,24 @@ class SumoEnvironment(gym.Env):
         # Add metrics to info
         info.update(self._compute_info())
         
-        # Add raw rewards to info for each agent (for diagnostic logging)
+        # Add raw rewards (and the agent's cycle C_i) to info for each agent
         for ts_id in raw_rewards:
-            if ts_id in info:
-                if isinstance(info[ts_id], dict):
-                    info[ts_id]["raw_reward"] = float(raw_rewards[ts_id])
-                else:
-                    info[ts_id] = {"raw_reward": float(raw_rewards[ts_id])}
+            agent_info = {"raw_reward": float(raw_rewards[ts_id])}
+            if ts_id in cycles:
+                agent_info["cycle_time"] = int(cycles[ts_id])
+            if ts_id in info and isinstance(info[ts_id], dict):
+                info[ts_id].update(agent_info)
             else:
-                info[ts_id] = {"raw_reward": float(raw_rewards[ts_id])}
+                info[ts_id] = agent_info
                 
         # Robust tracking of episode raw reward internally
         if not hasattr(self, '_episode_raw_reward'):
             self._episode_raw_reward = 0.0
         self._episode_raw_reward += sum(raw_rewards.values())
+        # Σ r_i · C_i: comparable across cycle lengths (shorter cycles emit more steps).
+        self._episode_raw_reward_tw = getattr(self, "_episode_raw_reward_tw", 0.0) + sum(
+            r * cycles.get(ts, self.cycle_reference) for ts, r in raw_rewards.items()
+        )
         
         # Episode ends when sim_step >= max_steps
         terminated = False  # no terminal states in this environment - env just end when timeout or end of vehicles
@@ -367,6 +434,10 @@ class SumoEnvironment(gym.Env):
             return observations[self.ts_ids[0]], rewards[self.ts_ids[0]], terminated, truncated, info
         else:
             return observations, rewards, dones, info
+
+    def get_cycle_times(self) -> dict:
+        """Cycle length C_i (s) of every intersection for the current episode."""
+        return self.simulator.get_cycle_times()
 
     def _compute_info(self):
         """Compute additional information about the environment state."""

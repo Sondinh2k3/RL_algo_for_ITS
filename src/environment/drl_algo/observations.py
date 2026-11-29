@@ -13,7 +13,8 @@ Feature layout (56 dims):
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING
+from collections import deque
+from typing import TYPE_CHECKING, List, Optional
 
 import numpy as np
 from gymnasium import spaces
@@ -43,16 +44,20 @@ def _pad_or_trim(values: list, target_len: int, fill: float = 0.0) -> list:
     return values + [fill] * (target_len - len(values))
 
 
-def _build_lane_features(ts: "TrafficSignal") -> np.ndarray:
+def _build_lane_features(ts: "TrafficSignal", window_s: Optional[float] = None) -> np.ndarray:
     """Build lane-major feature vector [48] = 12 lanes × 4 metrics.
 
     If the intersection has fewer than 12 detectors, the missing lanes are
     zero-padded.  If it has more, they are trimmed.
+
+    ``window_s`` selects the aggregation window ``(now - window_s, now]``;
+    ``None`` means the intersection's own cycle.
     """
-    density = _pad_or_trim(ts.get_lanes_density_by_detectors(), TARGET_NUM_LANES)
-    queue = _pad_or_trim(ts.get_lanes_queue_by_detectors(), TARGET_NUM_LANES)
-    occupancy = _pad_or_trim(ts.get_lanes_occupancy_by_detectors(), TARGET_NUM_LANES)
-    avg_speed = _pad_or_trim(ts.get_lanes_average_speed_by_detectors(), TARGET_NUM_LANES, fill=1.0)
+    kw = {} if window_s is None else {"window_s": window_s}
+    density = _pad_or_trim(ts.get_lanes_density_by_detectors(**kw), TARGET_NUM_LANES)
+    queue = _pad_or_trim(ts.get_lanes_queue_by_detectors(**kw), TARGET_NUM_LANES)
+    occupancy = _pad_or_trim(ts.get_lanes_occupancy_by_detectors(**kw), TARGET_NUM_LANES)
+    avg_speed = _pad_or_trim(ts.get_lanes_average_speed_by_detectors(**kw), TARGET_NUM_LANES, fill=1.0)
 
     data = []
     for i in range(TARGET_NUM_LANES):
@@ -66,9 +71,9 @@ def _build_green_time_features(ts: "TrafficSignal") -> np.ndarray:
     return ts.get_green_time_ratios()  # already float32, clipped
 
 
-def _build_full_features(ts: "TrafficSignal") -> np.ndarray:
+def _build_full_features(ts: "TrafficSignal", window_s: Optional[float] = None) -> np.ndarray:
     """Concatenate lane features [48] + green-time ratios [8] → [56]."""
-    lane = _build_lane_features(ts)
+    lane = _build_lane_features(ts, window_s=window_s)
     green = _build_green_time_features(ts)
     return np.concatenate([lane, green])
 
@@ -173,6 +178,10 @@ class NeighborTemporalObservationFunction(ObservationFunction):
         self.neighbor_provider = neighbor_provider
         self.max_neighbors = max_neighbors
         self.window_size = getattr(ts, "window_size", window_size)
+        self.compat_legacy = bool(getattr(ts, "compat_legacy", True))
+        # Neighbour snapshots [K, 56] taken at THIS agent's decision instants.
+        # Recreated with the TrafficSignal on every episode reset.
+        self._neighbor_hist: deque = deque(maxlen=self.window_size)
 
     def compute_current_observation(self) -> np.ndarray:
         """Single-step feature vector [56]."""
@@ -199,6 +208,16 @@ class NeighborTemporalObservationFunction(ObservationFunction):
             self_features = padded
 
         # --- Neighbour features ---
+        if not self.compat_legacy:
+            neighbor_features, neighbor_mask, neighbor_directions = self._synced_neighbor_obs()
+            return {
+                "self_features": self_features,
+                "neighbor_features": neighbor_features,
+                "neighbor_mask": neighbor_mask,
+                "neighbor_directions": neighbor_directions,
+                "action_mask": np.array(self.ts.get_action_mask(), dtype=np.float32),
+            }
+
         neighbor_features = np.zeros((K, T, feature_dim), dtype=np.float32)
         neighbor_mask = np.zeros(K, dtype=np.float32)
 
@@ -236,6 +255,42 @@ class NeighborTemporalObservationFunction(ObservationFunction):
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def _ordered_neighbor_ids(self) -> List[str]:
+        """Single ordered neighbour list shared by features, mask and directions."""
+        if self.neighbor_provider is None:
+            return []
+        ids = [nid for nid in (self.neighbor_provider.get_neighbor_ids(self.ts.id) or []) if nid is not None]
+        return sorted(ids)[: self.max_neighbors]
+
+    def _synced_neighbor_obs(self):
+        """Neighbour features aggregated over the SAME window as the deciding agent.
+
+        Called once per decision of this agent: snapshots every neighbour over
+        ``(now - C_self, now]``, appends ``[K, 56]`` to ``_neighbor_hist`` and
+        stacks the last T snapshots (zero-padded at the front).
+        """
+        K, T, feature_dim = self.max_neighbors, self.window_size, TOTAL_FEATURE_DIM
+        snapshot = np.zeros((K, feature_dim), dtype=np.float32)
+        neighbor_mask = np.zeros(K, dtype=np.float32)
+        neighbor_directions = np.full(K, -1.0, dtype=np.float32)
+
+        window_s = float(self.ts.delta_time)
+        for i, nid in enumerate(self._ordered_neighbor_ids()):
+            feat = self.neighbor_provider.get_neighbor_snapshot(nid, window_s=window_s)
+            if feat is None:
+                continue
+            snapshot[i] = np.clip(np.asarray(feat, dtype=np.float32).reshape(-1)[:feature_dim], 0.0, 1.0)
+            neighbor_mask[i] = 1.0
+            d = self.neighbor_provider.get_neighbor_direction(self.ts.id, nid)
+            if d is not None and d >= 0:
+                neighbor_directions[i] = d / 4.0
+
+        self._neighbor_hist.append(snapshot)
+        neighbor_features = np.zeros((K, T, feature_dim), dtype=np.float32)
+        hist = list(self._neighbor_hist)
+        neighbor_features[:, T - len(hist):, :] = np.stack(hist, axis=1)
+        return neighbor_features, neighbor_mask, neighbor_directions
 
     @staticmethod
     def _extract_features(obs) -> np.ndarray:

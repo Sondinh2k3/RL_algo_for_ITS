@@ -68,6 +68,57 @@ def _safe_policy_config(policy: Any) -> Dict[str, Any]:
     return _config_to_dict(policy)
 
 
+DISCRETE_DELTAS_S = [-15, -10, -5, 0, 5, 10, 15]
+
+
+def _cycle_contract(training_config: Optional[Dict[str, Any]], policy_cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Runtime cycle contract the exported policy was trained under.
+
+    Training configs written before per-intersection cycles have no
+    ``cycle_config``: they ran one fixed cycle in compat_legacy mode.
+    """
+    env_cfg = dict((training_config or {}).get("env_config") or {})
+    cycle_cfg = env_cfg.get("cycle_config")
+    legacy_cycle = int(env_cfg.get("cycle_time") or env_cfg.get("delta_time") or 0) or None
+    if cycle_cfg is None:
+        cycle_cfg = {"mode": "fixed", "default": legacy_cycle, "reference": legacy_cycle}
+        compat_legacy = True
+    else:
+        compat_legacy = bool(env_cfg.get("compat_legacy", False))
+
+    mode = cycle_cfg.get("mode", "fixed")
+    rnd = cycle_cfg.get("random") or {}
+    if mode == "random":
+        if rnd.get("choices"):
+            cycle_range = [min(rnd["choices"]), max(rnd["choices"])]
+        else:
+            cycle_range = [rnd.get("min"), rnd.get("max")]
+    elif mode == "per_ts" and cycle_cfg.get("per_ts"):
+        values = list(cycle_cfg["per_ts"].values()) + [cycle_cfg.get("default")]
+        cycle_range = [min(values), max(values)]
+    else:
+        cycle_range = [cycle_cfg.get("default"), cycle_cfg.get("default")]
+
+    green_time_norm = env_cfg.get("green_time_norm") or env_cfg.get("max_green")
+    sampling = (env_cfg.get("aggregation") or {}).get("sampling_interval_s", 10)
+    return {
+        "decision_time": "end_of_each_intersection_own_cycle",
+        "cycle_fixed_per_intersection": True,
+        "aggregation_window": "last_5_samples" if compat_legacy else "own_cycle",
+        "sampling_interval_s": sampling,
+        "neighbor_features": (
+            "neighbor_last_own_decision" if compat_legacy else "same_window_as_deciding_intersection"
+        ),
+        "green_time_norm": green_time_norm,
+        "trained_cycle_mode": mode,
+        "trained_cycle_range_s": cycle_range,
+        "cycle_reference_s": cycle_cfg.get("reference", policy_cfg.get("cycle_reference")),
+        "discrete_deltas_s": DISCRETE_DELTAS_S,
+        "delta_rebalance": "sum_to_zero_then_clip_and_rebalance",
+        "compat_legacy": compat_legacy,
+    }
+
+
 def _write_policy_meta(
     *,
     output_dir: Path,
@@ -113,6 +164,7 @@ def _write_policy_meta(
         "input_names": input_names,
         "output_name": list(output_names)[0],
         "checkpoint": checkpoint.as_posix(),
+        "cycle_contract": _cycle_contract(training_config, policy_cfg),
     }
 
     (output_dir / "policy_meta.json").write_text(

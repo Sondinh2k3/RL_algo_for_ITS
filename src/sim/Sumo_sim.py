@@ -53,6 +53,13 @@ except ImportError:
         SpatioTemporalObservationFunction = None
         NeighborTemporalObservationFunction = None
 
+try:
+    from src.environment.drl_algo.cycle_schedule import CycleScheduler, TsTimingInfo
+    from src.environment.drl_algo.traffic_signal import scale_greens_to_total
+except ImportError:
+    from environment.drl_algo.cycle_schedule import CycleScheduler, TsTimingInfo
+    from environment.drl_algo.traffic_signal import scale_greens_to_total
+
 # Import preprocessing modules for phase standardization
 try:
     from src.preprocessing.standardizer import IntersectionStandardizer
@@ -131,6 +138,15 @@ class NeighborProvider:
             directions.append(-1)
         return directions[:self.max_neighbors]
     
+    def get_neighbor_direction(self, ts_id: str, neighbor_id: str) -> int:
+        """Direction index (0=N, 1=E, 2=S, 3=W) of ``neighbor_id`` seen from ``ts_id``."""
+        return self.direction_map.get(ts_id, {}).get(neighbor_id, 0)
+
+    def get_neighbor_snapshot(self, ts_id: str, window_s: float) -> Optional[np.ndarray]:
+        """Fresh [56] features of ``ts_id`` aggregated over ``(now - window_s, now]``."""
+        ts = self.traffic_signals.get(ts_id)
+        return None if ts is None else ts.compute_features_snapshot(window_s)
+
     def get_observation_history(self, ts_id: str, window_size: int) -> Optional[List]:
         """Get observation history for a traffic signal.
         
@@ -348,6 +364,15 @@ class SumoSimulator(SimulatorAPI):
         max_neighbors: int = 4,  # Maximum neighbors (K) for neighbor observation
         action_mode: str = "ratio",  # "ratio", "cycle_level_continuous", or "discrete_adjustment"
         green_time_step: int = 5,  # Step size for discrete adjustment mode
+        cycle_config: Optional[Dict[str, Any]] = None,  # Per-intersection cycle schedule (None → fixed delta_time)
+        per_ts_constraints: Optional[Dict[str, Dict[str, int]]] = None,  # {ts_id: {min_green, max_green}}
+        green_time_norm: Optional[float] = None,  # Global green-ratio feature scale (None → max_green)
+        aggregation: Optional[Dict[str, Any]] = None,  # {"sampling_interval_s": 10}
+        compat_legacy: bool = True,  # Reproduce pre-heterogeneous-cycle behaviour exactly
+        init_green: str = "equal",  # "equal" | "native_scaled"
+        fixed_plan: Optional[str] = None,  # fixed_ts baseline plan: "native" | "scaled_native"
+        cycle_seed: Any = None,  # Seed for the CycleScheduler RNG
+        log_cycles: bool = True,  # Print the per-episode cycle summary
     ):
         """Initialize SUMO simulator with all parameters."""
         # Configuration
@@ -389,6 +414,28 @@ class SumoSimulator(SimulatorAPI):
         self.max_neighbors = max_neighbors
         self.action_mode = action_mode
         self.green_time_step = green_time_step
+
+        # Per-intersection cycles
+        if cycle_config is None:
+            cycle_config = {"mode": "fixed", "default": int(delta_time), "reference": int(delta_time)}
+        self.cycle_config = cycle_config
+        self.per_ts_constraints = dict(per_ts_constraints or {})
+        self.green_time_norm = green_time_norm
+        self.aggregation = dict(aggregation or {})
+        self.sampling_interval_s = float(self.aggregation.get("sampling_interval_s", 10))
+        self.compat_legacy = bool(compat_legacy)
+        self.init_green = init_green
+        if fixed_plan is None:
+            fixed_plan = "native" if self.compat_legacy else "scaled_native"
+        if fixed_plan not in ("native", "scaled_native"):
+            raise ValueError(f"fixed_plan must be 'native' or 'scaled_native', got {fixed_plan!r}")
+        self.fixed_plan = fixed_plan
+        self.log_cycles = log_cycles
+        self.cycle_scheduler = CycleScheduler(cycle_config, seed=cycle_seed)
+        self.max_retention_s = float(self.cycle_scheduler.cfg.get("max_retention_s", 400))
+        self.current_cycles: Dict[str, int] = {}
+        self.ts_timings: Dict[str, TsTimingInfo] = {}
+        self._static_timing_cache: Dict[str, Dict[str, Any]] = {}
         
         # State
         self.sumo = None
@@ -674,19 +721,29 @@ class SumoSimulator(SimulatorAPI):
             if self.get_sim_step() >= self.sim_max_time:
                 break
         
-        # Collect observations and rewards for agents that acted
+        # Collect observations and rewards for agents that acted.
+        # At the end of the episode EVERY agent emits its (possibly partial
+        # cycle) transition so RLlib can bootstrap it. ``fixed_ts`` no longer
+        # forces mid-cycle rewards for all agents (legacy mode keeps it).
         observations = {}
         rewards = {}
+        episode_over = self.get_sim_step() >= self.sim_max_time
         
         for ts_id in self.ts_ids:
-            if ts_id in self.traffic_signals:
-                if self.traffic_signals[ts_id].time_to_act or self.fixed_ts:
-                    observations[ts_id] = self.traffic_signals[ts_id].compute_observation()
-                    rewards[ts_id] = self.traffic_signals[ts_id].compute_reward()
+            ts = self.traffic_signals.get(ts_id)
+            if ts is None:
+                continue
+            if self.compat_legacy:
+                emit = ts.time_to_act or self.fixed_ts
+            else:
+                emit = ts.time_to_act or episode_over
+            if emit:
+                observations[ts_id] = ts.compute_observation()
+                rewards[ts_id] = ts.compute_reward()
         
         # Determine dones
         dones = {ts_id: False for ts_id in self.ts_ids}
-        dones["__all__"] = self.get_sim_step() >= self.sim_max_time
+        dones["__all__"] = episode_over
         
         # Prepare info dict
         info = {
@@ -827,6 +884,7 @@ class SumoSimulator(SimulatorAPI):
                 info[f"{ts}_stopped"] = stopped[-1]
                 info[f"{ts}_accumulated_waiting_time"] = accumulated_waiting[-1]
                 info[f"{ts}_average_speed"] = average_speed[-1]
+                info[f"{ts}_cycle_time"] = int(signal.delta_time)
 
             info["agents_total_stopped"] = sum(stopped)
             info["agents_total_accumulated_waiting_time"] = float(sum(accumulated_waiting))
@@ -834,6 +892,10 @@ class SumoSimulator(SimulatorAPI):
             return {}
 
         return info
+
+    def get_cycle_times(self) -> Dict[str, int]:
+        """Cycle length C_i (s) of every intersection for the current episode."""
+        return dict(self.current_cycles)
 
     def get_rgb_array(self):  # pragma: no cover - depends on GUI availability
         """Return an RGB array representation of the current frame if available."""
@@ -1043,6 +1105,15 @@ class SumoSimulator(SimulatorAPI):
             self.traffic_signals = {}
             return
 
+        # Phase 1: collect the static timing of every signal program and draw
+        # this episode's cycle lengths. Infeasible cycles raise here (not
+        # inside the per-signal try/except below).
+        self.ts_timings = self._collect_timings(conn, ts_ids, intersection_config)
+        self.current_cycles = self.cycle_scheduler.sample(self.ts_timings)
+        if self.log_cycles:
+            summary = ", ".join(f"{ts}: {c}" for ts, c in self.current_cycles.items())
+            print(f"[SumoSim] cycles: {{{summary}}}")
+
         # OPTIMIZATION: Build lane -> detectors map ONCE to avoid O(N_TS * N_Det) TRACI calls
         # This is only used as fallback if intersection_config doesn't have detector info
         lane_to_detectors = {}
@@ -1078,9 +1149,10 @@ class SumoSimulator(SimulatorAPI):
                     green_phase_indices = self._green_phase_indices_from_logic(logic)
                 fixed_transition_time = self._fixed_transition_time(logic)
                 num_green_phases = len(green_phase_indices)
-                if num_green_phases <= 0:
+                if num_green_phases <= 0 or ts_id not in self.ts_timings:
                     continue
                 self.ts_green_phase_indices[ts_id] = green_phase_indices
+                timing = self.ts_timings[ts_id]
                 
                 # Determine controlled lanes
                 controlled_lanes = []
@@ -1200,10 +1272,10 @@ class SumoSimulator(SimulatorAPI):
                 # Create TrafficSignal object with data_provider (self)
                 ts = TrafficSignal(
                     ts_id=ts_id,
-                    delta_time=self.delta_time,
+                    delta_time=self.current_cycles[ts_id],
                     yellow_time=self.yellow_time,
-                    min_green=self.min_green,
-                    max_green=self.max_green,
+                    min_green=timing.min_green,
+                    max_green=timing.max_green,
                     enforce_max_green=self.enforce_max_green,
                     begin_time=self.begin_time,
                     reward_fn=self.reward_fn.get(ts_id, "diff-waiting-time") if isinstance(self.reward_fn, dict) else self.reward_fn,
@@ -1221,9 +1293,17 @@ class SumoSimulator(SimulatorAPI):
                     action_mode=self.action_mode,
                     green_time_step=self.green_time_step,
                     fixed_transition_time=fixed_transition_time,
+                    green_time_norm=self.green_time_norm,
+                    sampling_interval_s=self.sampling_interval_s,
+                    max_retention_s=self.max_retention_s,
+                    compat_legacy=self.compat_legacy,
+                    init_green=self.init_green,
+                    native_greens=timing.native_greens,
                 )
                 
                 self.traffic_signals[ts_id] = ts
+                if self.fixed_ts:
+                    self._apply_fixed_plan(ts_id, timing)
                 
             except Exception as e:
                 # Log only unexpected errors, not detector-related skips
@@ -1237,6 +1317,70 @@ class SumoSimulator(SimulatorAPI):
             print(f"[SumoSim] Created {len(self.traffic_signals)} traffic signals ({skipped_count} skipped - no E2 detectors)")
         else:
             print(f"[SumoSim] Created {len(self.traffic_signals)} traffic signals")
+
+    def _collect_timings(self, conn, ts_ids, intersection_config) -> Dict[str, TsTimingInfo]:
+        """Static timing (transition / native program) + per-node green bounds."""
+        timings: Dict[str, TsTimingInfo] = {}
+        for ts_id in ts_ids:
+            static = self._static_timing_cache.get(ts_id)
+            if static is None:
+                try:
+                    logic = conn.trafficlight.getAllProgramLogics(ts_id)[0]
+                except Exception as e:
+                    print(f"Warning: Failed to read program logic for {ts_id}: {e}")
+                    continue
+                ts_config = intersection_config.get(ts_id, {}) if intersection_config else {}
+                phase_config = ts_config.get("phase_config", {}) if ts_config else {}
+                green_idx = self._green_phase_indices_from_config(phase_config)
+                if not green_idx:
+                    green_idx = self._green_phase_indices_from_logic(logic)
+                phases = list(getattr(logic, "phases", []))
+                static = {
+                    "num_green_phases": len(green_idx),
+                    "transition_time": self._fixed_transition_time(logic),
+                    "native_cycle": sum(float(getattr(p, "duration", 0.0) or 0.0) for p in phases),
+                    "native_greens": [
+                        float(getattr(phases[i], "duration", 0.0) or 0.0)
+                        for i in green_idx if 0 <= i < len(phases)
+                    ],
+                }
+                # The network does not change between episodes.
+                self._static_timing_cache[ts_id] = static
+            if static["num_green_phases"] <= 0:
+                continue
+            constraints = self.per_ts_constraints.get(ts_id, {}) or {}
+            timings[ts_id] = TsTimingInfo(
+                ts_id=ts_id,
+                num_green_phases=static["num_green_phases"],
+                transition_time=static["transition_time"],
+                native_cycle=static["native_cycle"],
+                native_greens=list(static["native_greens"]),
+                min_green=int(constraints.get("min_green", self.min_green)),
+                max_green=constraints.get("max_green", self.max_green),
+            )
+        return timings
+
+    def _apply_fixed_plan(self, ts_id: str, timing: TsTimingInfo) -> None:
+        """Fixed-time baseline: make SUMO's own program run with cycle C_i."""
+        cycle = self.current_cycles[ts_id]
+        if cycle == int(round(timing.native_cycle)):
+            return
+        if self.fixed_plan == "native":
+            if self.compat_legacy:
+                return  # legacy baseline: native program, decisions every C_i
+            raise ValueError(
+                f"fixed_plan='native' requires cycle.mode='native': {ts_id} has "
+                f"C={cycle}s but its native cycle is {timing.native_cycle}s"
+            )
+        max_g = timing.max_green if timing.max_green and timing.max_green > 0 else None
+        greens = scale_greens_to_total(
+            timing.native_greens,
+            int(round(cycle - timing.transition_time)),
+            int(timing.min_green),
+            int(max_g) if max_g is not None else None,
+        )
+        # Set once: SUMO then repeats this program by itself.
+        self.set_traffic_light_phase(ts_id, greens)
 
     # =====================================================================
     # Data Provider Interface Implementation

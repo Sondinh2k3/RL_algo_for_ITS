@@ -41,8 +41,10 @@ from src.config import (
     get_env_config,
     get_reward_config,
     get_network_config,
-    is_local_gnn_enabled
+    is_local_gnn_enabled,
+    build_cycle_override,
 )
+from src.environment.drl_algo.cycle_schedule import expected_decisions_per_agent
 
 
 def evaluate_baseline(
@@ -53,6 +55,10 @@ def evaluate_baseline(
     output_file: str = None,
     seed: int = 42,
     config_path: Optional[str] = None,
+    cycle_mode: Optional[str] = None,
+    cycle_default: Optional[int] = None,
+    cycle_per_ts: Optional[str] = None,
+    fixed_plan: Optional[str] = None,
 ):
     """
     Evaluate baseline (no AI) traffic signal control.
@@ -68,6 +74,9 @@ def evaluate_baseline(
         output_file: Output file for results
         seed: Random seed
         config_path: Path to model_config.yml
+        cycle_mode / cycle_default / cycle_per_ts: cycle schedule (same CLI as eval_mgmq_ppo.py)
+        fixed_plan: "native" (original program) or "scaled_native" (original
+            greens scaled to each C_i). None → scaled_native, or native in compat_legacy mode.
     """
     print("\n" + "="*80)
     print("BASELINE (NO-AI) EVALUATION")
@@ -170,12 +179,24 @@ def evaluate_baseline(
         # CRITICAL DIFFERENCE: fixed_ts=True means NO agent actions are applied
         # SUMO's default traffic light program (from .net.xml) controls the signals
         "fixed_ts": True,
+        # Per-intersection cycles
+        "cycle_config": build_cycle_override(
+            yaml_env_cfg["cycle_config"], cycle_mode, cycle_default, cycle_per_ts
+        ),
+        "per_ts_constraints": yaml_env_cfg["per_ts_constraints"],
+        "green_time_norm": yaml_env_cfg["green_time_norm"],
+        "aggregation": yaml_env_cfg["aggregation"],
+        "compat_legacy": yaml_env_cfg["compat_legacy"],
+        "init_green": yaml_env_cfg["init_green"],
+        "fixed_plan": fixed_plan or yaml_env_cfg.get("fixed_plan"),
     }
     
-    expected_steps = yaml_env_cfg["num_seconds"] // yaml_env_cfg["cycle_time"]
-    print(f"\n✓ Cycle time: {yaml_env_cfg['cycle_time']}s")
+    cycle_cfg = env_config["cycle_config"]
+    expected_steps = expected_decisions_per_agent(cycle_cfg, yaml_env_cfg["num_seconds"], ts_ids=ts_ids)
+    print(f"\n✓ Cycle schedule: mode={cycle_cfg['mode']}, default={cycle_cfg['default']}s, "
+          f"per_ts={cycle_cfg.get('per_ts', {})}, fixed_plan={env_config['fixed_plan'] or 'auto'}")
     print(f"✓ Simulation time: {yaml_env_cfg['num_seconds']}s")
-    print(f"✓ Expected steps per episode: ~{expected_steps}")
+    print(f"✓ Expected decisions per agent per episode: ~{expected_steps:.1f}")
     print("")
     
     # Create environment (SAME as eval_mgmq_ppo.py)
@@ -190,9 +211,12 @@ def evaluate_baseline(
     episode_total_halts = []
     per_agent_rewards = {ts_id: [] for ts_id in ts_ids}
     per_agent_raw_rewards = {ts_id: [] for ts_id in ts_ids}
+    episode_cycle_times = []
+    episode_raw_rewards_tw = []
     
     for ep in range(num_episodes):
         obs, info = env.reset(seed=seed + ep)
+        episode_cycle_times.append(env.get_cycle_times())
         # Enable debug logging for first agent
         if len(ts_ids) > 0 and ts_ids[0] in env.agents:
             env.agents[ts_ids[0]].enable_debug_logging(True, level=1)
@@ -238,6 +262,9 @@ def evaluate_baseline(
         episode_rewards.append(total_reward)
         episode_raw_rewards.append(total_raw_reward)
         episode_lengths.append(step_count)
+        episode_raw_rewards_tw.append(
+            float(env._episode_raw_reward_tw) / max(env.num_seconds, 1) / max(len(env.ts_ids), 1)
+        )
         
         # Store per-agent rewards (SAME as eval_mgmq_ppo.py)
         for ts_id in ts_ids:
@@ -275,6 +302,11 @@ def evaluate_baseline(
         "episode_rewards": [float(r) for r in episode_rewards],
         "episode_raw_rewards": [float(r) for r in episode_raw_rewards],
         "episode_lengths": [int(l) for l in episode_lengths],
+        "raw_reward_time_weighted": float(np.mean(episode_raw_rewards_tw)),
+        "episode_raw_rewards_time_weighted": [float(r) for r in episode_raw_rewards_tw],
+        "cycle_config": cycle_cfg,
+        "fixed_plan": env_config["fixed_plan"],
+        "cycle_times": episode_cycle_times,
     }
     
     # Per-agent statistics (SAME as eval_mgmq_ppo.py)
@@ -364,6 +396,16 @@ if __name__ == "__main__":
                         help="Random seed")
     parser.add_argument("--config", type=str, default=None,
                         help="Path to model_config.yml (default: src/config/model_config.yml)")
+    parser.add_argument("--cycle-mode", type=str, default=None,
+                        choices=["fixed", "native", "per_ts", "random"],
+                        help="Cycle mode (overrides environment.cycle.mode)")
+    parser.add_argument("--cycle-default", type=int, default=None,
+                        help="Default cycle length (s) for --cycle-mode fixed/per_ts")
+    parser.add_argument("--cycle-per-ts", type=str, default=None,
+                        help='Per-intersection cycles as JSON, e.g. \'{"A0": 90, "A1": 120}\'')
+    parser.add_argument("--fixed-plan", type=str, default=None,
+                        choices=["native", "scaled_native"],
+                        help="Fixed-time plan: original program or original greens scaled to each cycle")
     
     args = parser.parse_args()
     
@@ -375,5 +417,9 @@ if __name__ == "__main__":
         output_file=args.output,
         seed=args.seed,
         config_path=args.config,
+        cycle_mode=args.cycle_mode,
+        cycle_default=args.cycle_default,
+        cycle_per_ts=args.cycle_per_ts,
+        fixed_plan=args.fixed_plan,
     )
     

@@ -45,6 +45,7 @@ from src.config import (
     get_network_config,
     is_local_gnn_enabled,
     load_training_config,
+    build_cycle_override,
 )
 
 
@@ -80,6 +81,9 @@ def evaluate_mgmq(
     seed: int = 42,
     use_training_config: bool = True,
     config_path: Optional[str] = None,
+    cycle_mode: Optional[str] = None,
+    cycle_default: Optional[int] = None,
+    cycle_per_ts: Optional[str] = None,
 ):
     """
     Evaluate a trained MGMQ-PPO model.
@@ -93,6 +97,8 @@ def evaluate_mgmq(
         output_file: Output file for results
         seed: Random seed
         use_training_config: Whether to load and use training configuration
+        cycle_mode / cycle_default / cycle_per_ts: evaluate at user-chosen
+            cycles instead of the training schedule (``cycle_per_ts`` is JSON).
     """
     print("\n" + "="*80)
     print("MGMQ-PPO EVALUATION")
@@ -179,6 +185,19 @@ def evaluate_mgmq(
         if training_config and "env_config" in training_config:
             # Use stored env_config from training
             stored_env_config = training_config["env_config"]
+            stored_cycle_time = int(
+                stored_env_config.get("cycle_time", stored_env_config.get("delta_time", 90))
+            )
+            # Checkpoints trained before per-intersection cycles have no
+            # cycle_config: evaluate them in compat_legacy mode at their cycle.
+            stored_cycle_config = stored_env_config.get("cycle_config")
+            if stored_cycle_config is None:
+                stored_cycle_config = {
+                    "mode": "fixed", "default": stored_cycle_time, "reference": stored_cycle_time,
+                }
+                stored_compat_legacy = True
+            else:
+                stored_compat_legacy = bool(stored_env_config.get("compat_legacy", False))
             
             # FORCE OVERRIDE PATHS from local environment to fix Cloud vs Local path issues
             # We use network paths from YAML config (already resolved above)
@@ -207,7 +226,7 @@ def evaluate_mgmq(
                 "num_seconds": int(stored_env_config.get("num_seconds", 8000)),
                 "max_green": int(stored_env_config.get("max_green", 90)),
                 "min_green": int(stored_env_config.get("min_green", 5)),
-                "cycle_time": int(stored_env_config.get("cycle_time", stored_env_config.get("delta_time", 90))),
+                "cycle_time": stored_cycle_time,
                 "yellow_time": int(stored_env_config.get("yellow_time", 3)),
                 # Force enable teleport for evaluation to prevent permanent deadlocks
                 # Training might use -1 (disabled) to punish agents, but eval needs to keep moving
@@ -229,6 +248,15 @@ def evaluate_mgmq(
                 # Action mode MUST match training or policy output won't be interpreted correctly
                 "action_mode": stored_env_config.get("action_mode", yaml_env_cfg.get("action_mode", "ratio")),
                 "green_time_step": stored_env_config.get("green_time_step", yaml_env_cfg.get("green_time_step", 5)),
+                # Per-intersection cycles
+                "cycle_config": stored_cycle_config,
+                "per_ts_constraints": stored_env_config.get("per_ts_constraints", {}),
+                "green_time_norm": stored_env_config.get("green_time_norm", None),
+                "aggregation": stored_env_config.get("aggregation", {"sampling_interval_s": 10}),
+                "compat_legacy": stored_compat_legacy,
+                "init_green": stored_env_config.get("init_green", "equal"),
+                "reward_norm_smdp": stored_env_config.get("reward_norm_smdp", False),
+                "cycle_reference": stored_env_config.get("cycle_reference", None),
             }
             print("\n✓ Using environment config from training:")
             print(f"  num_seconds: {env_config['num_seconds']}")
@@ -283,8 +311,23 @@ def evaluate_mgmq(
                 "sumo_seed": seed,  # Deterministic seed; overridden per-episode via env.reset(seed=seed+ep)
                 "action_mode": yaml_env_cfg.get("action_mode", "ratio"),
                 "green_time_step": yaml_env_cfg.get("green_time_step", 5),
+                # Per-intersection cycles
+                "cycle_config": yaml_env_cfg["cycle_config"],
+                "per_ts_constraints": yaml_env_cfg["per_ts_constraints"],
+                "green_time_norm": yaml_env_cfg["green_time_norm"],
+                "aggregation": yaml_env_cfg["aggregation"],
+                "compat_legacy": yaml_env_cfg["compat_legacy"],
+                "init_green": yaml_env_cfg["init_green"],
             }
             print("\n✓ Using environment config from YAML defaults")
+
+        env_config["cycle_config"] = build_cycle_override(
+            env_config.get("cycle_config"), cycle_mode, cycle_default, cycle_per_ts
+        )
+        print(f"  cycle_config: mode={env_config['cycle_config'].get('mode')}, "
+              f"default={env_config['cycle_config'].get('default')}, "
+              f"per_ts={env_config['cycle_config'].get('per_ts', {})}, "
+              f"compat_legacy={env_config['compat_legacy']}")
         
         print("")
         
@@ -383,9 +426,12 @@ def evaluate_mgmq(
         episode_total_halts = []
         per_agent_rewards = {ts_id: [] for ts_id in ts_ids}
         per_agent_raw_rewards = {ts_id: [] for ts_id in ts_ids}
+        episode_cycle_times = []
+        episode_raw_rewards_tw = []
         
         for ep in range(num_episodes):
             obs, info = env.reset(seed=seed + ep)
+            episode_cycle_times.append(env.get_cycle_times())
             done = {"__all__": False}
             total_reward = 0
             total_raw_reward = 0
@@ -456,6 +502,9 @@ def evaluate_mgmq(
             episode_rewards.append(total_reward)
             episode_raw_rewards.append(total_raw_reward)
             episode_lengths.append(step_count)
+            episode_raw_rewards_tw.append(
+                float(env._episode_raw_reward_tw) / max(env.num_seconds, 1) / max(len(env.ts_ids), 1)
+            )
             
             # Store per-agent rewards
             for ts_id in ts_ids:
@@ -494,6 +543,11 @@ def evaluate_mgmq(
             "episode_rewards": [float(r) for r in episode_rewards],
             "episode_raw_rewards": [float(r) for r in episode_raw_rewards],
             "episode_lengths": [int(l) for l in episode_lengths],
+            "raw_reward_time_weighted": float(np.mean(episode_raw_rewards_tw)),
+            "episode_raw_rewards_time_weighted": [float(r) for r in episode_raw_rewards_tw],
+            "cycle_config": env_config["cycle_config"],
+            "compat_legacy": bool(env_config["compat_legacy"]),
+            "cycle_times": episode_cycle_times,
         }
         
         # Per-agent statistics
@@ -583,6 +637,13 @@ if __name__ == "__main__":
                         help="Do not load training config, use defaults")
     parser.add_argument("--config", type=str, default=None,
                         help="Path to model_config.yml (default: src/config/model_config.yml)")
+    parser.add_argument("--cycle-mode", type=str, default=None,
+                        choices=["fixed", "native", "per_ts", "random"],
+                        help="Evaluate with this cycle mode instead of the training schedule")
+    parser.add_argument("--cycle-default", type=int, default=None,
+                        help="Default cycle length (s) for --cycle-mode fixed/per_ts")
+    parser.add_argument("--cycle-per-ts", type=str, default=None,
+                        help='Per-intersection cycles as JSON, e.g. \'{"A0": 90, "A1": 120}\'')
     
     args = parser.parse_args()
     
@@ -596,4 +657,7 @@ if __name__ == "__main__":
         seed=args.seed,
         use_training_config=not args.no_training_config,
         config_path=args.config,
+        cycle_mode=args.cycle_mode,
+        cycle_default=args.cycle_default,
+        cycle_per_ts=args.cycle_per_ts,
     )

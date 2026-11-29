@@ -153,9 +153,15 @@ def register_sumo_env(config_dict: Dict[str, Any], env_name: str = "sumo_mgmq_v0
         config_dict: Environment configuration dictionary
         env_name: Name to register the environment under
     """
+    # worker_index / vector_index come from RLlib's EnvContext so each
+    # sub-environment draws its own (reproducible) cycle schedule.
     register_env(
         env_name,
-        lambda env_config: SumoMultiAgentEnv(**{**config_dict, **env_config})
+        lambda env_config: SumoMultiAgentEnv(**{
+            **config_dict, **env_config,
+            "worker_index": getattr(env_config, "worker_index", 0),
+            "vector_index": getattr(env_config, "vector_index", 0),
+        }),
     )
 
 

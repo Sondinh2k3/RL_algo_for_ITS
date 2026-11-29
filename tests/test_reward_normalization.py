@@ -11,7 +11,7 @@ from pathlib import Path
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.preprocessing.observation_normalizer import RunningMeanStd, RewardNormalizer
+from src.preprocessing.observation_normalizer import RunningMeanStd, RewardNormalizer, ReturnNormalizer
 
 
 def test_running_mean_std_basic():
@@ -176,6 +176,56 @@ def test_zero_variance():
     
     print("  ✓ Zero variance test passed")
 
+
+
+def _legacy_return_normalize(state, rewards, gamma, clip, eps=1e-8):
+    """Reference implementation of ReturnNormalizer.normalize before per-agent gammas."""
+    rms, returns = state
+    batch, accs = [], {}
+    for a, r in rewards.items():
+        accs[a] = gamma * returns.get(a, 0.0) + float(r)
+        batch.append(accs[a])
+    rms.update(np.asarray(batch, dtype=np.float64))
+    std = float(np.sqrt(rms.var + eps))
+    out = {a: float(np.clip(float(r) / std, -clip, clip)) for a, r in rewards.items()}
+    returns.update(accs)
+    return out
+
+
+def test_return_normalizer_gammas_none_is_legacy():
+    """gammas=None / groups=None must reproduce the old behaviour exactly."""
+    rng = np.random.default_rng(0)
+    norm = ReturnNormalizer(gamma=0.99, clip=10.0)
+    ref_state = (RunningMeanStd(shape=()), {})
+    for _ in range(50):
+        agents = [a for a in ("A", "B", "C") if rng.random() < 0.7] or ["A"]
+        rewards = {a: float(rng.normal(scale=5.0)) for a in agents}
+        got = norm.normalize(dict(rewards))
+        exp = _legacy_return_normalize(ref_state, dict(rewards), 0.99, 10.0)
+        assert got == exp
+    assert norm.rms.var == ref_state[0].var
+
+
+def test_return_normalizer_per_agent_gamma():
+    norm = ReturnNormalizer(gamma=0.99, clip=None)
+    norm.normalize({"A": 1.0, "B": 1.0}, gammas={"A": 0.5})
+    norm.normalize({"A": 1.0, "B": 1.0}, gammas={"A": 0.5})
+    assert norm._returns["A"] == 1.5
+    assert norm._returns["B"] == 0.99 + 1.0
+
+
+def test_return_normalizer_groups_state_backcompat():
+    norm = ReturnNormalizer(gamma=0.99, clip=None)
+    norm.normalize({"A": 1.0, "B": 4.0}, groups={"A": 0, "B": 2})
+    state = norm.get_state()
+    assert "2" in state["rms_by_group"]
+    restored = ReturnNormalizer(gamma=0.99)
+    restored.set_state(state)
+    assert restored.rms_by_group[2].count == norm.rms_by_group[2].count
+    # Old state (only "rms") loads into the default group.
+    old = ReturnNormalizer(gamma=0.99)
+    old.set_state({"rms": {"mean": 0.0, "var": 4.0, "count": 10.0}, "returns": {}})
+    assert old.rms_by_group[0] is old.rms and float(old.rms.var) == 4.0
 
 if __name__ == "__main__":
     print("=" * 60)
