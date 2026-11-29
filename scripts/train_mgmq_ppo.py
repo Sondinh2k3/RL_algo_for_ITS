@@ -859,15 +859,24 @@ def train_mgmq_ppo(
         results = tuner.fit()
         
         # Get best results
-        best_result = results.get_best_result(metric=SELECTION_METRIC, mode="max")
+        # scope="all": rank every iteration, not only each trial's last one; then
+        # pick that trial's best checkpoint (``.checkpoint`` is just the latest).
+        best_result = results.get_best_result(metric=SELECTION_METRIC, mode="max", scope="all")
         best_checkpoint = best_result.checkpoint
+        best_ckpt_metrics = best_result.metrics
+        scored = [
+            (ckpt, m) for ckpt, m in (best_result.best_checkpoints or [])
+            if m.get(SELECTION_METRIC) is not None
+        ]
+        if scored:
+            best_checkpoint, best_ckpt_metrics = max(scored, key=lambda cm: cm[1][SELECTION_METRIC])
         
         print("\n" + "="*80)
         print("MGMQ-PPO TRAINING COMPLETED")
         print("="*80)
         print(f"Best Checkpoint: {best_checkpoint}")
-        best_reward = best_result.metrics.get("env_runners", {}).get("episode_reward_mean", 0)
-        best_score, best_is_tw = selection_score(best_result.metrics)
+        best_reward = best_ckpt_metrics.get("env_runners", {}).get("episode_reward_mean", 0)
+        best_score, best_is_tw = selection_score(best_ckpt_metrics)
         print(f"Best {'raw_reward_time_weighted_mean' if best_is_tw else 'episode_reward_mean (fallback)'}: "
               f"{best_score:.4f}")
         print(f"Best Episode Reward Mean: {best_reward:.2f}")
