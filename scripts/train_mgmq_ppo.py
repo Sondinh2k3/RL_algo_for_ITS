@@ -58,6 +58,19 @@ from src.config import (
     get_network_config,
     get_history_length,
     is_local_gnn_enabled,
+    get_scenario_config,
+    load_scenario_pool,
+    load_base_scenario,
+    check_ft_signature,
+    summarize_pool,
+    get_sumo_config,
+    build_sumo_args,
+    get_warmup_config,
+    get_gridlock_config,
+    fraction_schedule_to_timesteps,
+    load_scenario_manifest,
+    resolve_val_seeds,
+    select_stratified_val_pool,
 )
 from src.environment.drl_algo.cycle_schedule import expected_decisions_per_agent
 from src.algorithm.mgmq_ppo import MGMQPPO, MGMQPPOConfig, MGMQPPOTorchPolicy
@@ -132,6 +145,9 @@ def derive_runtime_scaling(
     cycle_cfg: Optional[Dict[str, Any]] = None,
     ts_ids=None,
     net_file: Optional[str] = None,
+    scenarios: bool = False,
+    min_episodes_per_iter: Optional[int] = None,
+    max_iterations: Optional[int] = None,
 ) -> Dict[str, int]:
     """Derive batch / minibatch / iteration count from network shape.
 
@@ -145,7 +161,16 @@ def derive_runtime_scaling(
 
     With heterogeneous cycles each agent decides every C_i seconds, so the
     per-agent decision count is an expectation over the cycle schedule.
+
+    With multi-scenario training (``scenarios=True``) every iteration must cover
+    many scenarios: ``episodes_per_iter >= max(16, 2 * num_workers, min_episodes_per_iter)``
+    (``ppo.episodes_per_iter``, 32 in R2). ``max_iterations`` caps num_iterations.
     """
+    if num_workers_cfg in (None, "auto"):
+        num_workers = _auto_num_workers()
+    else:
+        num_workers = int(num_workers_cfg)
+
     if cycle_cfg is None:
         cycle_cfg = {"mode": "fixed", "default": int(cycle_time), "reference": int(cycle_time)}
     native = _native_cycles_from_net(net_file, ts_ids) if cycle_cfg.get("mode") == "native" else None
@@ -156,6 +181,13 @@ def derive_runtime_scaling(
     default_eps = max(1, int(scaling_cfg["target_episodes_per_iter"]))
     # Use a larger episode multiplier only for tiny networks (<=3 agents).
     episodes_per_iter = default_eps if num_agents <= 3 else 2
+    if scenarios:
+        if min_episodes_per_iter is not None:
+            episodes_per_iter = max(1, int(min_episodes_per_iter))
+        else:
+            episodes_per_iter = max(episodes_per_iter, 24, 2 * num_workers)
+    elif min_episodes_per_iter is not None:
+        episodes_per_iter = max(1, int(min_episodes_per_iter))
     if cycle_cfg.get("mode", "fixed") == "fixed":
         # Bit-identical to the legacy formula.
         train_batch_size = num_agents * episode_steps * episodes_per_iter
@@ -172,11 +204,8 @@ def derive_runtime_scaling(
         )
     else:
         num_iterations = int(num_iterations_cfg)
-
-    if num_workers_cfg in (None, "auto"):
-        num_workers = _auto_num_workers()
-    else:
-        num_workers = int(num_workers_cfg)
+    if max_iterations:
+        num_iterations = min(num_iterations, int(max_iterations))
 
     return {
         "train_batch_size": train_batch_size,
@@ -196,7 +225,9 @@ class MGMQStopper(Stopper):
         self, 
         max_iter: int = 1000, 
         reward_threshold: float = None,
-        patience: int = 500
+        patience: int = 500,
+        patience_evals: Optional[int] = None,
+        min_delta: float = 0.0,
     ):
         """
         Args:
@@ -207,15 +238,34 @@ class MGMQStopper(Stopper):
         self.max_iter = max_iter
         self.reward_threshold = reward_threshold
         self.patience = patience
+        # With periodic validation: stop after `patience_evals` FRESH validations
+        # without an improvement larger than `min_delta` (iterations between two
+        # validations carry the previous score and are not counted).
+        self.patience_evals = patience_evals
+        self.min_delta = float(min_delta or 0.0)
         self.best_reward = float('-inf')
         self.no_improvement_count = 0
+        self.evals_without_improvement = 0
     
     def __call__(self, trial_id, result):
-        # raw_reward_time_weighted_mean (fallback: episode_reward_mean)
-        mean_reward, _ = selection_score(result)
+        # selection_score written by DiagnosticCallback (validation score with
+        # multi-scenario training); fallback: raw_reward_time_weighted_mean / episode_reward_mean.
+        mean_reward = result.get(SELECTION_METRIC)
+        if mean_reward is None or not np.isfinite(mean_reward):
+            mean_reward, _ = selection_score(result)
         
+        val_mode = bool(result.get("selection_score_is_val")) and self.patience_evals
+        if val_mode:
+            if result.get("val_fresh"):
+                if mean_reward > self.best_reward + self.min_delta:
+                    self.best_reward = mean_reward
+                    self.evals_without_improvement = 0
+                else:
+                    self.evals_without_improvement += 1
+                    print(f"[early stopping] validation without improvement > {self.min_delta}: "
+                          f"{self.evals_without_improvement}/{self.patience_evals} (best {self.best_reward:+.4f})")
         # Check for improvement
-        if mean_reward > self.best_reward:
+        elif mean_reward > self.best_reward:
             self.best_reward = mean_reward
             self.no_improvement_count = 0
         else:
@@ -230,7 +280,12 @@ class MGMQStopper(Stopper):
             print(f"\n✓ MGMQ Training completed: reward threshold reached ({mean_reward:.2f})")
             return True
         
-        if self.no_improvement_count >= self.patience:
+        if val_mode and self.evals_without_improvement >= int(self.patience_evals):
+            print(f"\n✓ MGMQ Training completed: early stopping after {self.patience_evals} validations "
+                  f"without improvement > {self.min_delta}")
+            return True
+
+        if not val_mode and self.no_improvement_count >= self.patience:
             print(f"\n✓ MGMQ Training completed: early stopping after {self.patience} iterations without improvement")
             return True
         
@@ -305,7 +360,7 @@ def create_mgmq_ppo_config(
     kl_target: float = 0.01,
     kl_coeff_floor: float = 0.01,
     entropy_coeff: float = 0.01,
-    # entropy_coeff_schedule: list = None,
+    entropy_coeff_schedule: list = None,
     train_batch_size: int = 4096,
     minibatch_size: int = 256,
     num_sgd_iter: int = 10,
@@ -372,6 +427,9 @@ def create_mgmq_ppo_config(
             minibatch_size=minibatch_size,
             num_epochs=num_sgd_iter,
             grad_clip=grad_clip,
+            # Piecewise-linear in the global timestep (agent steps sampled); None = constant.
+            lr_schedule=lr_schedule,
+            entropy_coeff_schedule=entropy_coeff_schedule,
             # Use custom MGMQ model
             model={
                 "custom_model": custom_model_name,
@@ -485,6 +543,20 @@ def train_mgmq_ppo(
     compat_legacy: bool = True,
     init_green: str = "equal",
     ppo_cfg: dict = None,            # Extra PPO keys: smdp_discount, time_weighted_loss, ...
+    # Multi-scenario training (None → every episode uses route_file)
+    scenario_cfg: dict = None,       # Normalised network.scenarios block (+ base_scenario, num_workers)
+    scenario_pool: list = None,      # Train split: [{id, family, files, meta}]
+    val_pool: list = None,           # Validation split (periodic deterministic eval)
+    val_every: int = 0,              # Validate every N iterations (0 = off)
+    val_workers: int = None,         # Env-runners used for validation (None = all)
+    sumo_cfg: dict = None,           # Normalised `sumo:` block (build_sumo_args)
+    warmup_cfg: dict = None,         # environment.warmup (v2)
+    gridlock_cfg: dict = None,       # environment.gridlock_truncate (v2)
+    lr_schedule: list = None,        # [[timestep, lr], ...] (already converted from fractions)
+    entropy_coeff_schedule: list = None,
+    patience_evals: int = None,      # early stopping in validations (v2)
+    min_delta: float = 0.0,
+    manifest_info: dict = None,      # schema_version / d_cap / sumo settings of the scenario manifest
 ):
     """
     Main training function for MGMQ-PPO.
@@ -566,6 +638,8 @@ def train_mgmq_ppo(
     # print(f"  entropy_coeff_schedule: {entropy_coeff_schedule}")
     print(f"  train_batch_size: {train_batch_size}, minibatch_size: {minibatch_size}")
     print(f"  num_sgd_iter: {num_sgd_iter}")
+    print(f"  lr_schedule: {lr_schedule}")
+    print(f"  entropy_coeff_schedule: {entropy_coeff_schedule}")
     print(f"  grad_clip: {grad_clip}")
     print(f"  vf_clip_param: {vf_clip_param}, vf_loss_coeff: {vf_loss_coeff}")
     print(f"  kl_target: {kl_target}, kl_coeff_floor: {kl_coeff_floor}")
@@ -584,6 +658,26 @@ def train_mgmq_ppo(
     print(f"  smdp_discount={ppo_cfg.get('smdp_discount', False)}, "
           f"time_weighted_loss={ppo_cfg.get('time_weighted_loss', False)}, "
           f"group_adv_norm={ppo_cfg.get('group_adv_norm', False)}")
+    if scenario_pool:
+        print("-"*80)
+        print("Scenarios (multi-scenario training):")
+        print(f"  train={len(scenario_pool)}, val={len(val_pool or [])}, sampling={scenario_cfg.get('sampling')}, "
+              f"include_base_prob={scenario_cfg.get('include_base_prob')}, "
+              f"sumo_seed_mode={scenario_cfg.get('sumo_seed_mode')}, group_key={scenario_cfg.get('group_key')}")
+        print(f"  val_every={val_every}, val_workers={val_workers or 'all'}")
+        val_settings = (scenario_cfg or {}).get("val") or {}
+        if val_every and val_pool:
+            if val_settings.get("mode", "rotating") != "legacy":
+                n_seeds = len(val_settings.get("seed_list") or resolve_val_seeds(val_settings.get("seeds")))
+                print(
+                    f"  val: mode={val_settings.get('mode')}, pool={len(val_pool)}×{n_seeds}={len(val_pool)*n_seeds} runs, "
+                    f"runs_per_eval={val_settings.get('runs_per_eval')}, window={val_settings.get('window')}, "
+                    f"gain_clip={val_settings.get('gain_clip')}"
+                )
+            # Align checkpoint_interval with val_every so every validation iteration has a checkpoint.
+            if checkpoint_interval != val_every:
+                print(f"  checkpoint_interval {checkpoint_interval} → {val_every} (aligned with val_every)")
+            checkpoint_interval = int(val_every)
     print("="*80 + "\n")
     
     # Initialize Ray with memory-efficient settings
@@ -639,19 +733,17 @@ def train_mgmq_ppo(
         use_phase_standardizer = True
         print(f"✓ Phase Standardizer: {'ENABLED' if use_phase_standardizer else 'DISABLED'}")
         
-        # Build additional SUMO command with detector file
-        additional_sumo_cmd = (
-            "--step-length 1 "
-            "--lateral-resolution 0.5 "
-            "--ignore-route-errors "
-            "--tls.actuated.jam-threshold 30 "
-            "--no-internal-links true "
-            "--device.rerouting.adaptation-steps 18 "
-            "--device.rerouting.adaptation-interval 10"
-        )
+        # SUMO command line from the `sumo:` block (shared with val / eval / baseline /
+        # scripts/build_scenarios.py). Without the block it is the historical string.
+        additional_sumo_cmd = build_sumo_args(sumo_cfg, detector_file)
         if detector_file and Path(detector_file).exists():
-            additional_sumo_cmd = f"-a {detector_file} {additional_sumo_cmd}"
             print(f"✓ Detector file: {detector_file}")
+        print(f"✓ SUMO options: {additional_sumo_cmd} --time-to-teleport {time_to_teleport}")
+        if warmup_cfg and warmup_cfg.get("enabled"):
+            print(f"✓ Warm-up: train U{warmup_cfg['train_s']} s, eval {warmup_cfg['eval_s']} s (native programs)")
+        if gridlock_cfg and gridlock_cfg.get("enabled"):
+            print(f"✓ Gridlock truncation: no arrival for {gridlock_cfg['no_arrival_s']} s with "
+                  f"> {gridlock_cfg['min_vehicles']} vehicles")
         
         # Environment configuration - using values from YAML config
         env_config = {
@@ -699,7 +791,21 @@ def train_mgmq_ppo(
             "cycle_reference": cycle_config.get("reference"),
             "group_reward_norm": bool(ppo_cfg.get("group_reward_norm", False)),
             "cycle_group_edges": list(ppo_cfg.get("cycle_group_edges", [80, 115])),
+            # v2: warm-up under the native programs, gridlock truncation
+            "warmup": dict(warmup_cfg or {"enabled": False}),
+            "warmup_mode": "train",
+            "gridlock_truncate": dict(gridlock_cfg or {"enabled": False}),
         }
+        if scenario_pool:
+            # Structured pool (JSON-serialisable): one scenario drawn per episode.
+            env_config["scenario_pool"] = scenario_pool
+            env_config["scenario_cfg"] = scenario_cfg
+            if ((scenario_cfg.get("val") or {}).get("mode") == "legacy"):
+                diffs = check_ft_signature(scenario_cfg, env_config)
+                if diffs:
+                    print("⚠ The manifest's fixed-time rewards (ft_raw_reward_tw) were computed with a different "
+                          "config; val_gain_vs_ft is not comparable:\n    " + "\n    ".join(diffs) +
+                          "\n  → re-run scripts/generate_scenarios.py --only-validate")
         
         # MGMQ model configuration
         mgmq_config = {
@@ -752,7 +858,7 @@ def train_mgmq_ppo(
             kl_target=kl_target,
             kl_coeff_floor=kl_coeff_floor,
             entropy_coeff=entropy_coeff,
-            # entropy_coeff_schedule=entropy_coeff_schedule,
+            entropy_coeff_schedule=entropy_coeff_schedule,
             train_batch_size=train_batch_size,
             minibatch_size=minibatch_size,
             num_sgd_iter=num_sgd_iter,
@@ -761,16 +867,51 @@ def train_mgmq_ppo(
             vf_loss_coeff=vf_loss_coeff,
             use_gpu=use_gpu,
             custom_model_name=custom_model_name,
-            # lr_schedule=lr_schedule,
+            lr_schedule=lr_schedule,
             ppo_cfg=ppo_cfg,
             cycle_cfg=cycle_config,
         )
+        if scenario_pool:
+            ppo_config["scenario_group_key"] = scenario_cfg.get("group_key", "none")
+            # PLR: the callback feeds per-scenario scores back to the samplers.
+            ppo_config["scenario_sampling"] = scenario_cfg.get("sampling")
+            if val_pool and val_every:
+                from src.evaluation.scenario_eval import build_val_env_config
+                val_settings = dict((scenario_cfg or {}).get("val") or {})
+                val_mode = str(val_settings.get("mode") or "rotating")
+                val_seeds = (
+                    scenario_cfg.get("val_seeds")
+                    if val_mode == "legacy"
+                    else val_settings.get("seed_list") or resolve_val_seeds(val_settings.get("seeds"))
+                )
+                ppo_config["mgmq_val"] = {
+                    "mode": val_mode,
+                    "pool": val_pool,
+                    "env_config": build_val_env_config(
+                        env_config,
+                        val_pool,
+                        scenario_cfg,
+                        use_manifest_num_seconds=(val_mode == "legacy"),
+                    ),
+                    "every": int(val_every),
+                    "workers": val_workers,
+                    "seeds": val_seeds,
+                    "runs_per_eval": int(val_settings.get("runs_per_eval", 16)),
+                    "window": int(val_settings.get("window", 3)),
+                    "per_regime": int(val_settings.get("per_regime", 6)),
+                    "gain_clip": val_settings.get("gain_clip", 0.5),
+                    "rng_seed": int(val_settings.get("rng_seed", 42)),
+                    "network_dir": scenario_cfg.get("network_dir"),
+                    "output_dir": str((output_dir / experiment_name).resolve()),  # val_history.csv
+                }
         
         # Create stopper
         stopper = MGMQStopper(
             max_iter=num_iterations,
             reward_threshold=reward_threshold,
             patience=patience,
+            patience_evals=patience_evals if (scenario_pool and val_pool and val_every) else None,
+            min_delta=min_delta,
         )
         
         # Get absolute path for storage
@@ -843,7 +984,33 @@ def train_mgmq_ppo(
             "started_at": datetime.now().isoformat(),
             "git": _git_info(),
             "selection_metric": SELECTION_METRIC,
+            "selection_source": "val_gain_vs_ft_mean" if (scenario_pool and val_pool and val_every) else "train_reward",
             "num_to_keep": num_to_keep,
+            "scenarios": {
+                "manifest": scenario_cfg.get("manifest"),
+                "network_dir": scenario_cfg.get("network_dir"),
+                "num_train": len(scenario_pool),
+                "num_val": len(val_pool or []),
+                "train_summary": summarize_pool(scenario_pool),
+                "val_ids": [p["id"] for p in (val_pool or [])],
+                "val_every": val_every,
+                "val": scenario_cfg.get("val"),
+                "sampling": scenario_cfg.get("sampling"),
+                "group_key": scenario_cfg.get("group_key"),
+                "manifest_info": manifest_info,
+            } if scenario_pool else None,
+            # §4.3: runs with different SUMO settings are NOT directly comparable.
+            "sumo": {
+                "args": additional_sumo_cmd,
+                "time_to_teleport": time_to_teleport,
+                "internal_links": bool((sumo_cfg or {}).get("internal_links", False)),
+                "comparable_note": "results are comparable only between runs with the same internal_links / "
+                                   "warm-up / time_to_teleport settings",
+            },
+            "warmup": warmup_cfg,
+            "gridlock_truncate": gridlock_cfg,
+            "early_stopping": {"patience_evals": patience_evals, "min_delta": min_delta},
+            "schedules": {"lr_schedule": lr_schedule, "entropy_coeff_schedule": entropy_coeff_schedule},
         }
         with open(config_file, "w") as f:
             json.dump(initial_config, f, indent=2)
@@ -877,8 +1044,14 @@ def train_mgmq_ppo(
         print(f"Best Checkpoint: {best_checkpoint}")
         best_reward = best_ckpt_metrics.get("env_runners", {}).get("episode_reward_mean", 0)
         best_score, best_is_tw = selection_score(best_ckpt_metrics)
-        print(f"Best {'raw_reward_time_weighted_mean' if best_is_tw else 'episode_reward_mean (fallback)'}: "
-              f"{best_score:.4f}")
+        if best_ckpt_metrics.get("selection_score_is_val"):
+            best_score = float(best_ckpt_metrics[SELECTION_METRIC])
+            print(f"Best val_gain_vs_ft_mean: {best_score:+.4f} "
+                  f"(validated at iteration {best_ckpt_metrics.get('val_iteration')}, "
+                  f"val_rtw_mean={best_ckpt_metrics.get('val_rtw_mean', float('nan')):.4f})")
+        else:
+            print(f"Best {'raw_reward_time_weighted_mean' if best_is_tw else 'episode_reward_mean (fallback)'}: "
+                  f"{best_score:.4f}")
         print(f"Best Episode Reward Mean: {best_reward:.2f}")
         print("="*80 + "\n")
         
@@ -988,6 +1161,30 @@ if __name__ == "__main__":
                         help="Clip normalized rewards to [-clip, +clip]. Default: 10.0")
     parser.add_argument("--vf-share-coeff", type=float, default=None,
                         help="Value-function encoder sharing coefficient. 1.0=shared (baseline), 0.0=detached")
+
+    # Multi-scenario training (network.scenarios in the YAML)
+    parser.add_argument("--no-scenarios", action="store_true",
+                        help="Ignore network.scenarios: train on route_files only")
+    parser.add_argument("--scenario-sampling", type=str, default=None,
+                        choices=["uniform", "by_family", "round_robin", "by_regime", "plr"],
+                        help="Overrides network.scenarios.sampling")
+    parser.add_argument("--val-every", type=int, default=None,
+                        help="Validate on the val split every N iterations (0 = off). Overrides network.scenarios.val_every")
+    parser.add_argument("--val-workers", type=int, default=None,
+                        help="Env-runners used for validation (default: all training env-runners)")
+    parser.add_argument("--val-mode", type=str, default=None,
+                        choices=["rotating", "full", "legacy"],
+                        help="Validation mode: rotating | full | legacy. Overrides network.scenarios.val.mode")
+    parser.add_argument("--val-runs-per-eval", type=int, default=None,
+                        help="Number of stratified runs per eval in rotating mode. Overrides network.scenarios.val.runs_per_eval")
+    parser.add_argument("--val-window", type=int, default=None,
+                        help="Rolling window size (in evals) for selection_score. Overrides network.scenarios.val.window")
+    parser.add_argument("--val-seeds", type=int, default=None,
+                        help="Number of fixed SUMO seeds per val scenario. Overrides network.scenarios.val.seeds")
+    parser.add_argument("--val-per-regime", type=int, default=None,
+                        help="Number of val scenarios per regime from val_split. Overrides network.scenarios.val.per_regime")
+    parser.add_argument("--episodes-per-iter", type=int, default=None,
+                        help="Number of episodes per training iteration. Overrides ppo.episodes_per_iter (default: 24)")
     
     args = parser.parse_args()
     
@@ -1017,6 +1214,67 @@ if __name__ == "__main__":
     cycle_cfg = env_cfg["cycle_config"]
     scaling_cfg = get_scaling_config(config)
 
+    # Multi-scenario training: structured pools from the manifest (passed: true only).
+    scenario_cfg = None if args.no_scenarios else get_scenario_config(config, project_root)
+    scenario_pool = val_pool = None
+    manifest_info = None
+    val_every = 0
+    if scenario_cfg is not None:
+        if args.scenario_sampling:
+            scenario_cfg["sampling"] = args.scenario_sampling
+        val_every = int(args.val_every if args.val_every is not None else scenario_cfg["val_every"])
+        scenario_pool = load_scenario_pool(scenario_cfg, scenario_cfg["train_split"])
+        _manifest = load_scenario_manifest(scenario_cfg["manifest"])
+        manifest_info = {k: _manifest.get(k) for k in ("schema_version", "network", "d_cap", "base_ratio",
+                                                        "sumo_args", "internal_links", "time_to_teleport",
+                                                        "warmup_eval_s", "horizon_s", "generated_at")}
+        if int(_manifest.get("schema_version") or 1) >= 2:
+            _sumo_now = get_sumo_config(config)
+            if bool(_manifest.get("internal_links")) != _sumo_now["internal_links"] or \
+                    int(_manifest.get("time_to_teleport", _sumo_now["time_to_teleport"])) != _sumo_now["time_to_teleport"]:
+                print(f"⚠ The scenario manifest was built with internal_links={_manifest.get('internal_links')}, "
+                      f"time_to_teleport={_manifest.get('time_to_teleport')} but this run uses "
+                      f"internal_links={_sumo_now['internal_links']}, time_to_teleport={_sumo_now['time_to_teleport']}: "
+                      f"regime labels and ft rewards do not match → rebuild with scripts/build_scenarios.py")
+        if val_every > 0:
+            val_cfg = scenario_cfg["val"]
+            if args.val_mode is not None:
+                val_cfg["mode"] = args.val_mode
+            if args.val_runs_per_eval is not None:
+                val_cfg["runs_per_eval"] = int(args.val_runs_per_eval)
+            if args.val_window is not None:
+                val_cfg["window"] = int(args.val_window)
+            if args.val_seeds is not None:
+                val_cfg["seeds"] = int(args.val_seeds)
+                val_cfg["seed_list"] = resolve_val_seeds(val_cfg["seeds"])
+            if args.val_per_regime is not None:
+                val_cfg["per_regime"] = int(args.val_per_regime)
+
+            if val_cfg["mode"] == "legacy":
+                val_pool = load_scenario_pool(scenario_cfg, scenario_cfg["val_split"],
+                                              ids=scenario_cfg.get("val_ids") or None)
+                missing_ft = [p["id"] for p in val_pool if (p.get("meta") or {}).get("ft_raw_reward_tw") is None]
+                if missing_ft:
+                    raise ValueError(f"val scenarios without ft_raw_reward_tw (validate them with ft): {missing_ft}")
+            else:
+                val_pool = select_stratified_val_pool(
+                    scenario_cfg,
+                    per_regime=int(val_cfg["per_regime"]),
+                )
+        scenario_cfg["base_scenario"] = (
+            load_base_scenario(scenario_cfg) if scenario_cfg["include_base_prob"] > 0 else None
+        )
+        if scenario_cfg["include_base_prob"] > 0 and scenario_cfg["base_scenario"] is None:
+            # A network without real demand (no base_file in the spec) is valid: train on the
+            # generated scenarios only instead of refusing the default config.
+            print(f"⚠ network.scenarios.include_base_prob={scenario_cfg['include_base_prob']} but the manifest "
+                  f"has no `base` entry (no real demand for this network): using 0")
+            scenario_cfg["include_base_prob"] = 0.0
+        print(f"\n[scenarios] manifest: {scenario_cfg['manifest']}")
+        print(f"[scenarios] train pool: {len(scenario_pool)} scenarios, val pool: {len(val_pool or [])}")
+        for key, n in sorted(summarize_pool(scenario_pool).items()):
+            print(f"    {key:22s} {n}")
+
     # Derive batch size, minibatch size, num_iterations and num_workers from
     # network shape so the same YAML works across networks of any size.
     ts_ids_for_scaling = get_network_ts_ids(network_cfg["network_name"])
@@ -1035,7 +1293,14 @@ if __name__ == "__main__":
         num_workers_cfg=(
             args.workers if args.workers is not None else training_cfg["num_workers"]
         ),
+        scenarios=scenario_pool is not None,
+        min_episodes_per_iter=(
+            args.episodes_per_iter if args.episodes_per_iter is not None else ppo_cfg.get("episodes_per_iter")
+        ),
+        max_iterations=training_cfg.get("max_iterations"),
     )
+    if scenario_cfg is not None:
+        scenario_cfg["num_workers"] = runtime["num_workers"]  # round_robin phase offsets
 
     print(
         f"\n[runtime] N_agents={num_agents_for_scaling}, "
@@ -1051,6 +1316,18 @@ if __name__ == "__main__":
         f"reference={cycle_cfg['reference']}, "
         f"E[decisions/agent/episode]={runtime['expected_decisions']:.2f}"
     )
+    # §5.1: schedules given over the fraction of the run → RLlib timesteps (agent steps).
+    total_timesteps = runtime["num_iterations"] * runtime["train_batch_size"]
+    lr_schedule = fraction_schedule_to_timesteps(ppo_cfg.get("lr_schedule"), total_timesteps)
+    entropy_schedule = fraction_schedule_to_timesteps(ppo_cfg.get("entropy_coeff_schedule"), total_timesteps)
+    if args.learning_rate is not None:
+        lr_schedule = None  # an explicit --learning-rate means a constant rate
+    if lr_schedule or entropy_schedule:
+        print(f"[runtime] schedules over {total_timesteps} agent steps: lr={lr_schedule}, entropy={entropy_schedule}")
+    sumo_cfg = get_sumo_config(config)
+    warmup_cfg = get_warmup_config(config)
+    gridlock_cfg = get_gridlock_config(config)
+    es_cfg = dict(training_cfg.get("early_stopping") or {})
 
     train_mgmq_ppo(
         network_name=network_cfg["network_name"],
@@ -1075,7 +1352,7 @@ if __name__ == "__main__":
         min_green=env_cfg["min_green"],
         cycle_time=env_cfg["cycle_time"],
         yellow_time=env_cfg["yellow_time"],
-        time_to_teleport=env_cfg["time_to_teleport"],
+        time_to_teleport=sumo_cfg["time_to_teleport"],
         use_phase_standardizer=env_cfg["use_phase_standardizer"],
         # MGMQ model config
         gat_hidden_dim=args.gat_hidden_dim if args.gat_hidden_dim is not None else mgmq_cfg["gat_hidden_dim"],
@@ -1117,5 +1394,18 @@ if __name__ == "__main__":
         compat_legacy=env_cfg["compat_legacy"],
         init_green=env_cfg["init_green"],
         ppo_cfg=ppo_cfg,
+        scenario_cfg=scenario_cfg,
+        scenario_pool=scenario_pool,
+        val_pool=val_pool,
+        val_every=val_every,
+        val_workers=args.val_workers if args.val_workers is not None else (scenario_cfg or {}).get("val_workers"),
+        sumo_cfg=sumo_cfg,
+        warmup_cfg=warmup_cfg,
+        gridlock_cfg=gridlock_cfg,
+        lr_schedule=lr_schedule,
+        entropy_coeff_schedule=entropy_schedule,
+        patience_evals=es_cfg.get("patience_evals"),
+        min_delta=float(es_cfg.get("min_delta", 0.0) or 0.0),
+        manifest_info=manifest_info,
     )
 

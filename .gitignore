@@ -238,3 +238,18 @@ representational_content.txt
 source91_content.txt
 stmarl_content.txt
 stmarl_paper_full.txt
+
+# Generated multi-scenario demand files (~175 MB, reproducible from the manifest seeds):
+#   python scripts/generate_scenarios.py --network <net>
+# The manifest (scenarios/manifest.json) and weights/ stay tracked.
+network/*/scenarios/*/*.rou.xml
+*.rou.alt.xml
+eval_results/
+
+# Scenario pipeline v2 (python scripts/build_scenarios.py --network <net>): route files and the
+# build cache are reproducible; manifest.json, report.md, calibration.json, network_profile.json stay tracked.
+network/*/scenarios_v2/*/*.rou.xml
+network/*/scenarios_v2/build_state.json
+
+# Validation baseline cache (reproducible from env_config + val pool):
+network/*/val_baseline_cache*.json

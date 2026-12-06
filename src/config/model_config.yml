@@ -1,5 +1,9 @@
 # MGMQ Model Configuration
 # Các tham số mô hình MGMQ cho training và evaluation
+#
+# Cấu hình v2 (HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md): bộ kịch bản v2 (scenarios_v2/),
+# warm-up ngẫu nhiên, cắt episode khi kẹt chết, khối `sumo:`, công thức PPO R2.
+# Cấu hình R1 (kịch bản v1) được giữ ở src/config/model_config_r1.yml.
 
 # ============================================
 # Network Configuration
@@ -19,7 +23,48 @@ network:
   # Order matters: type definitions should come before trip definitions
   route_files:
     - leductho.rou.xml # Vehicle type definitions
-    - leductho-demo.rou.xml # Demo traffic routes (optional)
+    - leductho-base.rou.xml # Base demand: OD/depart of leductho-demo.rou.xml, concrete vTypes, routed per vClass
+    # - leductho-demo.rou.xml # Original demand (type="td_0"), kept for comparison
+
+  # Multi-scenario training. Without this block (or with enabled: false / --no-scenarios)
+  # every episode uses `route_files` as before.
+  # v2 scenario set (any network): python scripts/build_scenarios.py --network <name> --jobs 8
+  # (v1: scripts/generate_scenarios.py, manifest scenarios/manifest.json)
+  scenarios:
+    enabled: true
+    manifest: scenarios_v2/manifest.json  # relative to network/<name>/
+    vtype_files: null                   # null → [<name>.rou.xml], always loaded before the scenario file
+    train_split: train
+    val_split: val
+    sampling: by_regime                 # by_regime | plr | uniform | by_family | round_robin
+    regime_weights: {free: 0.15, moderate: 0.30, heavy: 0.35, oversat: 0.20}   # by_regime (regime_actual)
+    plr: {lambda_stale: 0.3, beta: 0.3, regime_floor: 0.10, history: 16}       # sampling: plr only
+    family_weights: {}                  # by_family only, fnmatch on "level|profile|skew", e.g. {"L100|*|*": 1.5}
+    include_base_prob: 0.1              # probability that a training episode uses the real demand (real_base)
+    sumo_seed_mode: per_episode         # per_episode (reproducible per episode) | fixed | random
+    val_every: 10                       # deterministic validation every N iterations (0 = off)
+    val_workers: null                   # env-runners used for validation (null = all)
+    # Rotating validation with cached fixed-time & zero-action baselines:
+    # - mode: rotating | full | legacy (legacy = old behaviour using val_ids + manifest ft)
+    # - per_regime: 6 scenarios/regime from val_split (24 scenarios) × 3 seeds = 72 runs pool
+    # - runs_per_eval: 16 stratified runs/eval (4/regime), selection_score = rolling mean over `window` evals
+    val:
+      mode: rotating
+      runs_per_eval: 16
+      window: 3
+      seeds: 3
+      per_regime: 6
+      gain_clip: 0.5
+      rng_seed: 42
+    # Legacy fields (only used when val.mode == legacy):
+    val_ids: [val-025, val-010,          # free
+              val-009, val-030,          # moderate
+              val-021, val-022,          # heavy
+              val-002, val-017,          # oversat
+              real_base]
+    val_seeds: [42]
+    group_key: regime                   # none | level | regime: group reward/advantage normalisation
+                                        # (needs ppo.group_reward_norm / ppo.group_adv_norm: true)
 
   # Detector configuration file (for E2 detector-based rewards)
   detector_file: detector.add.xml
@@ -27,7 +72,7 @@ network:
   # Intersection preprocessing config (for phase standardization)
   intersection_config: intersection_config.json
 
-# =========================it, it already has the GESA settings. Let me check — was this already updated? Let me look at what happ===================
+# ============================================
 # MGMQ Architecture Parameters
 # ============================================
 mgmq:
@@ -82,15 +127,21 @@ ppo:
   # Independent of reward scale: applied to (V - V_old), not to MSE.
   vf_clip_param: 0.2
   vf_loss_coeff: 0.5
-  num_sgd_iter: 6
+  num_sgd_iter: 4                # R1: 6
   grad_clip: 1.0
+  # R2 (§5.1): schedules over the FRACTION of the run (converted to timesteps =
+  # fraction × num_iterations × train_batch_size). learning_rate / entropy_coeff
+  # above are only used when the schedules are null.
+  lr_schedule: [[0, 3.0e-4], [0.6, 1.0e-4], [1.0, 1.0e-4]]
+  entropy_coeff_schedule: [[0, 0.01], [0.6, 0.003], [1.0, 0.003]]
+  episodes_per_iter: 24          # episodes per iteration with scenarios (default 24; R2 old: 32)
 
   # Heterogeneous cycles (see docs/Heterogeneous_Cycles.md)
   smdp_discount: true          # γ_i = γ^(C_i / C_ref)
   smdp_scale_lambda: false     # nếu true: λ_i = λ^(C_i / C_ref)
   time_weighted_loss: true     # trọng số mẫu w = C_i / C_ref (chuẩn hóa mean = 1 trong minibatch)
-  group_adv_norm: false        # P2: chuẩn hóa advantage theo nhóm chu kỳ
-  group_reward_norm: false     # P2: chuẩn hóa reward theo nhóm chu kỳ
+  group_adv_norm: true         # chuẩn hóa advantage theo nhóm (network.scenarios.group_key: regime)
+  group_reward_norm: true      # chuẩn hóa reward theo nhóm (regime_actual của kịch bản)
   cycle_group_edges: [80, 115] # nhóm 0: C < 80; nhóm 1: 80 ≤ C < 115; nhóm 2: C ≥ 115
 
 # ============================================
@@ -121,9 +172,13 @@ scaling:
 # os.cpu_count() - 2, capped at 8).
 training:
   num_iterations: auto
+  max_iterations: 400          # upper bound of num_iterations (also the length of the schedules)
+  # Early stopping on the validation score (counted in validations, not iterations):
+  # stop after `patience_evals` validations without an improvement > min_delta.
+  early_stopping: {patience_evals: 8, min_delta: 0.003}
   num_workers: auto
   num_envs_per_worker: 1
-  checkpoint_interval: 5
+  checkpoint_interval: 10
   patience: 500
   seed: 42
   use_gpu: false
@@ -160,10 +215,23 @@ environment:
   min_green: 15
   cycle_time: 150              # LEGACY. Dùng khi không có khối `cycle` bên dưới.
   yellow_time: 3
-  time_to_teleport: 500
+  time_to_teleport: 500        # overridden by sumo.time_to_teleport when that is set
   use_phase_standardizer: true
   action_mode: discrete_adjustment  # "ratio", "cycle_level_continuous", or "discrete_adjustment"
   green_time_step: 5
+
+  # v2 (§4.1): episodes start after a warm-up under the network's own programs.
+  # train: t_w ~ U(train_s) per episode; validation / eval / baseline: t_w = eval_s.
+  # The agent always controls exactly num_seconds after t_w.
+  warmup:
+    enabled: true
+    train_s: [0, 900]
+    eval_s: 300
+    controller: native
+
+  # v2 (§4.2): end the episode (truncated, value bootstrapped) when no vehicle arrived
+  # for no_arrival_s while more than min_vehicles are in the network.
+  gridlock_truncate: {enabled: true, no_arrival_s: 600, min_vehicles: 50}
 
   # Reward normalization — SB3-style scale-only return-based RMS.
   # The env divides each reward by sqrt(var(R)) where R is a per-agent
@@ -182,14 +250,14 @@ environment:
     # native : mỗi nút dùng tổng duration của tlLogic gốc trong .net.xml
     # per_ts : lấy từ `per_ts`, nút không có trong danh sách dùng `default`
     # random : bốc ngẫu nhiên mỗi episode (dùng khi TRAIN)
-    mode: native   # random | fixed | native | per_ts
+    mode: random   # random | fixed | native | per_ts  (random: model chạy được với mọi chu kỳ 80–160 s)
     default: 120
     reference: 142             # C_ref, dùng cho discount SMDP và trọng số loss
     per_ts: {}                 # ví dụ {"A0": 90, "A1": 120}
     random:
-      choices: [60, 75, 90, 100, 105, 120, 135, 145, 150]  # hoặc dùng min/max/step
-      min: null
-      max: null
+      choices: null            # hoặc liệt kê, ví dụ [90, 120, 150]
+      min: 80                  # 80–160 bao trọn chu kỳ gốc 128/142/156 của leductho
+      max: 160
       step: 5
       homogeneous_prob: 0.2    # xác suất một episode cho MỌI nút cùng một chu kỳ
       native_prob: 0.1         # xác suất một episode dùng chu kỳ gốc cho mọi nút
@@ -238,3 +306,17 @@ environment:
   # translator (_get_green_time_from_ratio), so you can switch between them
   # without retraining the environment — only the policy head / distribution
   # changes.
+
+# ============================================
+# SUMO command line (§4.3) — shared by train, validation, eval, baseline and
+# scripts/build_scenarios.py through src.config.build_sumo_args(). The defaults
+# (no block) reproduce the historical string exactly.
+# ============================================
+sumo:
+  step_length: 1
+  lateral_resolution: 0.5      # sublane model (unchanged)
+  internal_links: true         # v2: vehicles occupy junctions (junction blocking / spillback).
+                               # false = --no-internal-links (R1). Results are NOT comparable across settings.
+  time_to_teleport: 300        # same value for train, val, test and baseline
+  ignore_route_errors: true
+  extra_args: "--tls.actuated.jam-threshold 30 --device.rerouting.adaptation-steps 18 --device.rerouting.adaptation-interval 10"

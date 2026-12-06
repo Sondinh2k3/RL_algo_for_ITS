@@ -19,6 +19,7 @@ Fix: Normalizing advantages per minibatch (mean=0, std=1) ensures:
 """
 
 import logging
+import time
 from typing import Dict, List, Type, Union
 
 import numpy as np
@@ -122,6 +123,20 @@ def _extract_cycle_time(sample_batch: SampleBatch, default=None):
         if isinstance(info, dict) and info.get("cycle_time") is not None:
             try:
                 return float(info["cycle_time"])
+            except (TypeError, ValueError):
+                continue
+    return default
+
+
+def _extract_info_int(sample_batch: SampleBatch, key: str, default: int = 0) -> int:
+    """First integer ``info[key]`` in the trajectory (``default`` if absent)."""
+    infos = sample_batch.get(SampleBatch.INFOS)
+    if infos is None:
+        return default
+    for info in infos:
+        if isinstance(info, dict) and info.get(key) is not None:
+            try:
+                return int(info[key])
             except (TypeError, ValueError):
                 continue
     return default
@@ -231,9 +246,14 @@ class MGMQPPOTorchPolicy(PPOTorchPolicy):
             n = batch.count
             w = ratio if cfg.get("time_weighted_loss") else 1.0
             batch[CYCLE_WEIGHT] = np.full(n, w, dtype=np.float32)
-            batch[CYCLE_GROUP] = np.full(
-                n, _cycle_group(c, cfg.get("cycle_group_edges")), dtype=np.int64
-            )
+            # Group used by group_adv_norm: cycle bucket, or the scenario group
+            # (demand level / regime_actual) when multi-scenario training sets
+            # scenario_group_key: level | regime.
+            if cfg.get("scenario_group_key") in ("level", "regime"):
+                group = _extract_info_int(sample_batch, "scenario_group", 0)
+            else:
+                group = _cycle_group(c, cfg.get("cycle_group_edges"))
+            batch[CYCLE_GROUP] = np.full(n, group, dtype=np.int64)
             return batch
 
     @override(PPOTorchPolicy)
@@ -538,3 +558,21 @@ class MGMQPPO(PPO):
             return MGMQPPOTorchPolicy
         else:
             raise ValueError("Only torch framework is supported for MGMQ-PPO")
+
+    def save_checkpoint(self, checkpoint_dir: str):
+        t0 = time.perf_counter()
+        result = super().save_checkpoint(checkpoint_dir)
+        dt = time.perf_counter() - t0
+        it = int(getattr(self, "iteration", 0) or 0)
+        self._last_checkpoint_time_s = float(dt)
+        self._last_checkpoint_iter = it
+        try:
+            import json
+            from pathlib import Path
+            meta_path = Path(checkpoint_dir) / "checkpoint_meta.json"
+            with open(meta_path, "w", encoding="utf-8") as f:
+                json.dump({"training_iteration": it, "saved_at": time.time()}, f)
+        except Exception:
+            pass
+        print(f"  💾 [timing] checkpoint (iter {it}): {dt:.2f}s")
+        return result

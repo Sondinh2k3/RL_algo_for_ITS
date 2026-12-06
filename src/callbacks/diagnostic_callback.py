@@ -31,6 +31,7 @@ from ray.rllib.utils.typing import PolicyID
 # raw_reward_time_weighted is comparable across cycle lengths; the normalised
 # episode reward is the fallback when the custom metric is missing.
 SELECTION_METRIC = "selection_score"
+REGIME_NAMES = ("free", "moderate", "heavy", "oversat")
 PRIMARY_SELECTION_METRIC = ("env_runners", "custom_metrics", "raw_reward_time_weighted_mean")
 FALLBACK_SELECTION_METRIC = ("env_runners", "episode_reward_mean")
 
@@ -44,8 +45,21 @@ def _nested_get(result: dict, path):
     return cur
 
 
+def scenario_level_name(meta: dict) -> str:
+    """``L100``-style name of a scenario's demand level."""
+    name = (meta or {}).get("level_name")
+    if name:
+        return str(name)
+    return f"L{int(round(float((meta or {}).get('level') or 1.0) * 100)):03d}"
+
+
 def selection_score(result: dict):
-    """Return ``(score, used_primary)``: raw_reward_time_weighted_mean, else episode_reward_mean."""
+    """Return ``(score, used_primary)``: raw_reward_time_weighted_mean, else episode_reward_mean.
+
+    With multi-scenario training the ranking metric is the validation score
+    (``val_gain_vs_ft_mean``) and is written directly into ``result[SELECTION_METRIC]``
+    by :class:`DiagnosticCallback`; this function is the fallback without validation.
+    """
     for path, primary in ((PRIMARY_SELECTION_METRIC, True), (FALLBACK_SELECTION_METRIC, False)):
         value = _nested_get(result, path)
         if value is not None and np.isfinite(value):
@@ -94,6 +108,10 @@ class DiagnosticCallback(DefaultCallbacks):
         self._history = []
         self._last_entropy = None
         self._last_raw_reward = None
+        self._last_val = None  # latest periodic-validation summary (multi-scenario training)
+        self._val_eval_history = []  # list of per-eval row batches for rolling selection_score
+        self._val_eval_count = 0
+        self._last_iter_end_time = None
     
     def on_episode_step(
         self,
@@ -143,6 +161,35 @@ class DiagnosticCallback(DefaultCallbacks):
                     episode.custom_metrics["raw_reward_time_weighted"] = (
                         float(env._episode_raw_reward_tw) / max(num_seconds, 1) / max(n_agents, 1)
                     )
+                    # Per-scenario-axis logging (multi-scenario training only).
+                    scenario = env.get_current_scenario() if hasattr(env, "get_current_scenario") else None
+                    gridlock = float(bool(getattr(env, "gridlock_truncated", False)))
+                    episode.custom_metrics["gridlock_truncations"] = gridlock
+                    if hasattr(env, "warmup_s"):
+                        episode.custom_metrics["warmup_s"] = float(env.warmup_s)
+                    if scenario:
+                        meta = scenario.get("meta") or {}
+                        rtw = episode.custom_metrics["raw_reward_time_weighted"]
+                        teleports = getattr(getattr(env, "simulator", None), "num_teleported_vehicles", None)
+                        regime = meta.get("regime_actual")
+                        if regime:  # v2: by regime_actual (+ share of the draws per regime)
+                            episode.custom_metrics[f"rtw/regime={regime}"] = rtw
+                            episode.custom_metrics[f"gridlock/regime={regime}"] = gridlock
+                            if teleports is not None:
+                                episode.custom_metrics[f"teleports/regime={regime}"] = float(teleports)
+                            for r in REGIME_NAMES:
+                                episode.custom_metrics[f"draw_share/regime={r}"] = float(r == regime)
+                            sampler = getattr(getattr(env, "simulator", None), "scenario_sampler", None)
+                            if sampler is not None and getattr(sampler, "sampling", None) == "plr":
+                                for k, v in sampler.stats().items():
+                                    if np.isfinite(v):
+                                        episode.custom_metrics[k] = float(v)
+                        if meta.get("level_name") or regime is None:
+                            episode.custom_metrics[f"rtw/level={scenario_level_name(meta)}"] = rtw
+                            if teleports is not None:
+                                episode.custom_metrics[f"teleports/level={scenario_level_name(meta)}"] = float(teleports)
+                        episode.custom_metrics[f"rtw/profile={meta.get('profile')}"] = rtw
+                        episode.custom_metrics[f"rtw/skew={meta.get('skew')}"] = rtw
                     env._episode_raw_reward_tw = 0.0
                 
                 # Reset env counter for next episode
@@ -151,6 +198,57 @@ class DiagnosticCallback(DefaultCallbacks):
         except Exception as e:
             print(f"CALLBACK ERROR fetching raw reward: {e}")
         
+    def on_postprocess_trajectory(
+        self,
+        *,
+        worker=None,
+        episode=None,
+        agent_id=None,
+        policy_id=None,
+        policies=None,
+        postprocessed_batch=None,
+        original_batches=None,
+        **kwargs,
+    ) -> None:
+        """Per-trajectory diagnostics and PLR scores.
+
+        * ``adv_std`` of the (raw, un-normalised) GAE advantages of the trajectory,
+          logged per regime (``adv_std/regime=<r>``);
+        * PLR (``scenario_sampling: plr``): the trajectory's score = mean positive GAE
+          advantage, fed to the samplers of THIS worker's environments for the
+          trajectory's ``scenario_idx`` (from the batch infos).
+        """
+        if postprocessed_batch is None or Postprocessing.ADVANTAGES not in postprocessed_batch:
+            return
+        try:
+            adv = np.asarray(postprocessed_batch[Postprocessing.ADVANTAGES], dtype=float).reshape(-1)
+            if adv.size == 0:
+                return
+            infos = postprocessed_batch.get(SampleBatch.INFOS)
+            sc_idx, regime_idx = None, None
+            for info in (infos if infos is not None else []):
+                if isinstance(info, dict) and info.get("scenario_idx") is not None:
+                    sc_idx = int(info["scenario_idx"])
+                    regime_idx = info.get("regime_idx")
+                    break
+            if episode is not None and regime_idx is not None and 0 <= int(regime_idx) < len(REGIME_NAMES):
+                key = f"adv_std/regime={REGIME_NAMES[int(regime_idx)]}"
+                episode.custom_metrics[key] = float(np.std(adv))
+            cfg = getattr(worker, "config", None) if worker is not None else None
+            sampling = cfg.get("scenario_sampling") if cfg is not None else None
+            if sampling == "plr" and sc_idx is not None and sc_idx >= 0:
+                score = float(np.mean(np.clip(adv, 0.0, None)))
+
+                def _update(env, _i=sc_idx, _s=score):
+                    env = getattr(env, "unwrapped", env)
+                    sampler = getattr(getattr(env, "simulator", None), "scenario_sampler", None)
+                    if sampler is not None:
+                        sampler.update_score(_i, _s)
+
+                worker.foreach_env(_update)
+        except Exception as e:  # diagnostics must never break sampling
+            print(f"CALLBACK ERROR in on_postprocess_trajectory: {e}")
+
     def on_learn_on_batch(
         self,
         *,
@@ -354,6 +452,62 @@ class DiagnosticCallback(DefaultCallbacks):
         score, used_primary = selection_score(result)
         metrics[SELECTION_METRIC] = score
         metrics["selection_score_is_time_weighted"] = float(used_primary)
+        metrics["selection_score_is_val"] = 0.0
+
+        # Multi-scenario training: periodic validation on the val split replaces
+        # the (scenario-mixed) training reward as ranking metric. Between two
+        # validations the last value is kept so every iteration has the key.
+        val_cfg = None
+        try:
+            val_cfg = algorithm.config.get("mgmq_val") if algorithm is not None else None
+        except Exception:
+            val_cfg = None
+        val_elapsed_s = None
+        val_baseline_elapsed_s = None
+        if val_cfg and int(val_cfg.get("every") or 0) > 0:
+            it = int(result.get("training_iteration", self._iteration))
+            fresh = False
+            if self._last_val is None or it % int(val_cfg["every"]) == 0:
+                t_val0 = time.perf_counter()
+                try:
+                    from src.evaluation.scenario_eval import compute_rolling_val_summary, run_validation
+
+                    summary = run_validation(algorithm, val_cfg, eval_index=self._val_eval_count)
+                    rows = summary.pop("_rows", [])
+                    val_elapsed_s = float(summary.get("val_seconds", time.perf_counter() - t_val0))
+                    b_sec = float(summary.get("val_baseline_seconds", 0.0) or 0.0)
+                    if b_sec > 0:
+                        val_baseline_elapsed_s = b_sec
+                    if summary.get("val_complete") and np.isfinite(summary.get("val_gain_vs_ft_mean", np.nan)):
+                        mode = str(val_cfg.get("mode") or "legacy")
+                        self._val_eval_count += 1
+                        if mode != "legacy":
+                            self._val_eval_history.append(rows)
+                            window = int(val_cfg.get("window", 3))
+                            rolling = compute_rolling_val_summary(self._val_eval_history, window=window)
+                            # Keep per-eval metadata while replacing aggregated metrics with rolling ones
+                            summary.update(rolling)
+                        summary["val_iteration"] = it
+                        self._last_val = summary
+                        fresh = True
+                        self._save_val_rows(it, rows, algorithm)
+                    else:
+                        expected = summary.get("val_expected_runs", len(val_cfg["pool"]))
+                        print(f"⚠ validation at iteration {it} incomplete "
+                              f"({summary.get('val_num_runs')}/{expected} runs); not used")
+                except Exception as e:
+                    val_elapsed_s = time.perf_counter() - t_val0
+                    import traceback
+                    print(f"⚠ validation failed at iteration {it}: {e}\n{traceback.format_exc()}")
+            if self._last_val is not None:
+                metrics.update({k: v for k, v in self._last_val.items()})
+                metrics[SELECTION_METRIC] = float(self._last_val["val_gain_vs_ft_mean"])
+                metrics["selection_score_is_val"] = 1.0
+                metrics["selection_score_is_time_weighted"] = 0.0
+            metrics["val_fresh"] = float(fresh)
+
+        # === PER-PHASE TIMING ===
+        self._collect_timing_metrics(algorithm, result, metrics, val_elapsed_s, val_baseline_elapsed_s)
 
         # Store metrics in result
         result.update(metrics)
@@ -374,6 +528,114 @@ class DiagnosticCallback(DefaultCallbacks):
         if self.output_dir:
             self._save_diagnostics()
     
+    VAL_CSV_FIELDS = (
+        "iteration", "scenario_id", "regime", "seed", "R_ai", "R_ft", "R_zero", "gain",
+        "gain_vs_zero", "teleports", "mean_waiting_s", "worker", "seconds",
+    )
+
+    def _save_val_rows(self, iteration: int, rows, algorithm=None) -> None:
+        """Append the per-(scenario, seed) validation results to ``val_history.csv`` and
+        ``val_history.jsonl`` in the trial directory."""
+        try:
+            import csv
+            import os
+            logdir = getattr(algorithm, "logdir", None) if algorithm is not None else None
+            # The experiment directory (next to mgmq_training_config.json) when the training
+            # script provides it: Ray's trial working dir is a temporary directory.
+            exp_dir = None
+            try:
+                exp_dir = (algorithm.config.get("mgmq_val") or {}).get("output_dir") if algorithm is not None else None
+            except Exception:
+                exp_dir = None
+            path = Path(exp_dir or self.output_dir or logdir or os.getcwd())
+            path.mkdir(parents=True, exist_ok=True)
+            with open(path / "val_history.jsonl", "a") as f:
+                f.write(json.dumps({"iteration": iteration, "rows": rows}, default=float) + "\n")
+            csv_path = path / "val_history.csv"
+            new = not csv_path.exists()
+            with open(csv_path, "a", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(self.VAL_CSV_FIELDS), extrasaction="ignore")
+                if new:
+                    w.writeheader()
+                for r in rows:
+                    w.writerow({**r, "iteration": iteration})
+        except Exception as e:
+            print(f"⚠ could not save validation rows: {e}")
+
+    def _extract_timer_s(self, algorithm, result: dict, timer_names, result_ms_keys) -> Optional[float]:
+        """Extract single-iteration duration (seconds) from RLlib timers, with fallback to result['timers']."""
+        if algorithm is not None:
+            timers_obj = getattr(algorithm, "_timers", None)
+            if isinstance(timers_obj, dict):
+                for name in timer_names:
+                    t = timers_obj.get(name)
+                    if t is None:
+                        continue
+                    samples = getattr(t, "_samples", None)
+                    if samples is not None and len(samples) > 0:
+                        return float(samples[-1])
+                    last = getattr(t, "last", None)
+                    if isinstance(last, (int, float)) and np.isfinite(last):
+                        return float(last)
+                    mean = getattr(t, "mean", None)
+                    if isinstance(mean, (int, float)) and np.isfinite(mean) and mean > 0:
+                        return float(mean)
+        timers = result.get("timers") or {}
+        for k in result_ms_keys:
+            v = timers.get(k)
+            if isinstance(v, (int, float)) and np.isfinite(v):
+                return float(v) / 1000.0
+        return None
+
+    def _collect_timing_metrics(
+        self,
+        algorithm,
+        result: dict,
+        metrics: dict,
+        val_elapsed_s: Optional[float],
+        val_baseline_elapsed_s: Optional[float] = None,
+    ) -> None:
+        """Record per-phase wall-clock durations for this iteration."""
+        sampling_s = self._extract_timer_s(
+            algorithm, result, ("sample",), ("sample_time_ms", "env_runner_sampling_timer")
+        )
+        learning_s = self._extract_timer_s(
+            algorithm, result, ("learn", "learn_on_batch"), ("learn_time_ms", "learner_update_timer")
+        )
+        synch_s = self._extract_timer_s(
+            algorithm, result, ("synch_weights",), ("synch_weights_time_ms",)
+        )
+        if sampling_s is not None:
+            metrics["timing/sampling_s"] = sampling_s
+        if learning_s is not None:
+            metrics["timing/learning_s"] = learning_s
+        if synch_s is not None:
+            metrics["timing/synch_s"] = synch_s
+        if val_elapsed_s is not None:
+            metrics["timing/val_s"] = float(val_elapsed_s)
+        else:
+            metrics["timing/val_s"] = 0.0
+        if val_baseline_elapsed_s is not None and val_baseline_elapsed_s > 0:
+            metrics["timing/val_baseline_s"] = float(val_baseline_elapsed_s)
+
+        # Checkpoint happens after on_train_result in Tune, so report the latest
+        # checkpoint recorded by MGMQPPO.save_checkpoint (from the previous iteration).
+        if algorithm is not None:
+            ckpt_s = getattr(algorithm, "_last_checkpoint_time_s", None)
+            ckpt_it = getattr(algorithm, "_last_checkpoint_iter", None)
+            if ckpt_s is not None:
+                metrics["timing/checkpoint_s"] = float(ckpt_s)
+                if ckpt_it is not None:
+                    metrics["timing/checkpoint_iter"] = int(ckpt_it)
+
+        now = time.perf_counter()
+        if self._last_iter_end_time is not None:
+            metrics["timing/wall_iter_s"] = float(now - self._last_iter_end_time)
+        self._last_iter_end_time = now
+        time_this_iter = result.get("time_this_iter_s")
+        if isinstance(time_this_iter, (int, float)) and np.isfinite(time_this_iter):
+            metrics["timing/rllib_iter_s"] = float(time_this_iter)
+
     def _compute_model_diagnostics(self, algorithm, metrics: dict):
         """
         Compute clip fraction and model-level diagnostics by accessing the policy.
@@ -457,6 +719,68 @@ class DiagnosticCallback(DefaultCallbacks):
             print(f"     🎯 RAW trend: {trend} delta={raw_delta:+.2f}")
         print(f"     range={reward_range:.2f}" if isinstance(reward_range, float) else f"     range={reward_range}")
         
+        # Multi-scenario: training reward by regime (v2) / demand level (v1) + latest validation.
+        custom = (result.get("env_runners", {}) or {}).get("custom_metrics", {}) or {}
+        regimes = [r for r in REGIME_NAMES if f"rtw/regime={r}_mean" in custom]
+        if regimes:
+            print(f"\n  🚦 BY REGIME (training episodes)")
+            print(f"     {'regime':9s} {'rtw':>9s} {'teleports':>10s} {'gridlock':>9s} {'adv_std':>9s} "
+                  f"{'share':>7s} {'val gain':>9s}")
+            for r in regimes:
+                def _f(key, fmt, width):
+                    v = custom.get(key)
+                    return format(v, fmt) if isinstance(v, (int, float)) else f"{'-':>{width}s}"
+                vg = metrics.get(f"val_gain/regime={r}")
+                vg_s = f"{vg:+9.4f}" if isinstance(vg, (int, float)) else f"{'-':>9s}"
+                print(f"     {r:9s} {_f(f'rtw/regime={r}_mean', '9.4f', 9)} "
+                      f"{_f(f'teleports/regime={r}_mean', '10.1f', 10)} "
+                      f"{_f(f'gridlock/regime={r}_mean', '9.3f', 9)} "
+                      f"{_f(f'adv_std/regime={r}_mean', '9.4f', 9)} "
+                      f"{_f(f'draw_share/regime={r}_mean', '7.3f', 7)} {vg_s}")
+            if isinstance(custom.get("plr_entropy_mean"), (int, float)):
+                print(f"     PLR entropy={custom['plr_entropy_mean']:.3f} "
+                      f"(max {custom.get('plr_entropy_max_mean', float('nan')):.3f})")
+        if isinstance(custom.get("gridlock_truncations_mean"), (int, float)):
+            print(f"     gridlock truncations (share of episodes) = {custom['gridlock_truncations_mean']:.3f}")
+        levels = sorted({k.split("=", 1)[1].rsplit("_", 1)[0] for k in custom if k.startswith("rtw/level=")})
+        if levels:
+            print(f"\n  🚦 BY DEMAND LEVEL (training episodes)")
+            print(f"     {'level':8s} {'rtw':>9s} {'teleports':>10s}")
+            for lv in levels:
+                rtw = custom.get(f"rtw/level={lv}_mean")
+                tp = custom.get(f"teleports/level={lv}_mean")
+                rtw_s = f"{rtw:9.4f}" if isinstance(rtw, (int, float)) else f"{'-':>9s}"
+                tp_s = f"{tp:10.1f}" if isinstance(tp, (int, float)) else f"{'-':>10s}"
+                print(f"     {lv:8s} {rtw_s} {tp_s}")
+        if metrics.get("selection_score_is_val"):
+            fresh = "fresh" if metrics.get("val_fresh") else f"from iter {metrics.get('val_iteration')}"
+            mode = metrics.get("val_mode", "legacy")
+            sel = metrics.get("val_gain_vs_ft_mean", float("nan"))
+            cur = metrics.get("val_gain_vs_ft_current")
+            gz = metrics.get("val_gain_vs_zero_action")
+            w_runs = metrics.get("val_window_runs")
+            w_evals = metrics.get("val_window_evals")
+            w_size = metrics.get("val_window_size")
+            if mode != "legacy" and cur is not None:
+                gz_str = f" gain_vs_zero={gz:+.4f}" if isinstance(gz, (int, float)) and np.isfinite(gz) else ""
+                print(
+                    f"\n  ✅ VALIDATION ({fresh}, {mode}): selection_score={sel:+.4f} "
+                    f"(current={cur:+.4f}, window={w_evals}/{w_size} evals, {w_runs} runs)"
+                    f"{gz_str} win_rate={metrics.get('val_win_rate', float('nan')):.2f} "
+                    f"rtw={metrics.get('val_rtw_mean', float('nan')):.4f}"
+                )
+            else:
+                print(f"\n  ✅ VALIDATION ({fresh}): gain_vs_ft={sel:+.4f} "
+                      f"(mean over regimes; per scenario {metrics.get('val_gain_vs_ft_scenario_mean', float('nan')):+.4f}) "
+                      f"rtw={metrics.get('val_rtw_mean', float('nan')):.4f} "
+                      f"win_rate={metrics.get('val_win_rate', float('nan')):.2f} "
+                      f"n={metrics.get('val_num_scenarios')} runs={metrics.get('val_num_runs')}")
+            regs = sorted(k.split("=", 1)[1] for k in metrics if k.startswith("val_gain/regime="))
+            if regs:
+                print("     " + "  ".join(f"{r}: {metrics[f'val_gain/regime={r}']:+.4f} "
+                                         f"(win {metrics.get(f'val_win_rate/regime={r}', float('nan')):.2f}, "
+                                         f"n={metrics.get(f'val_n/regime={r}')})" for r in regs))
+
         # Advantage Statistics
         adv_std = metrics.get("diag/adv_std", "N/A")
         adv_max_abs = metrics.get("diag/adv_max_abs", "N/A")
@@ -551,6 +875,42 @@ class DiagnosticCallback(DefaultCallbacks):
         print(f"\n  📈 VALUE FUNCTION")
         print(f"     vf_explained_var={vf_ev}" if not isinstance(vf_ev, float) else f"     vf_explained_var={vf_ev:.4f}")
         
+        # Per-phase timing
+        t_samp = metrics.get("timing/sampling_s")
+        t_learn = metrics.get("timing/learning_s")
+        t_synch = metrics.get("timing/synch_s")
+        t_val = metrics.get("timing/val_s", 0.0)
+        t_val_base = metrics.get("timing/val_baseline_s")
+        t_ckpt = metrics.get("timing/checkpoint_s")
+        t_ckpt_it = metrics.get("timing/checkpoint_iter")
+        t_rllib = metrics.get("timing/rllib_iter_s")
+        t_wall = metrics.get("timing/wall_iter_s")
+        parts = []
+        if isinstance(t_samp, (int, float)):
+            parts.append(f"sampling={t_samp:.2f}s")
+        if isinstance(t_learn, (int, float)):
+            parts.append(f"learning={t_learn:.2f}s")
+        if isinstance(t_synch, (int, float)):
+            parts.append(f"synch={t_synch:.2f}s")
+        if isinstance(t_val, (int, float)) and t_val > 0:
+            parts.append(f"val={t_val:.2f}s")
+        else:
+            parts.append("val=0.00s")
+        if isinstance(t_val_base, (int, float)) and t_val_base > 0:
+            parts.append(f"val_baseline={t_val_base:.2f}s")
+        if isinstance(t_ckpt, (int, float)):
+            it_tag = f" (iter {t_ckpt_it})" if t_ckpt_it is not None else ""
+            parts.append(f"checkpoint{it_tag}={t_ckpt:.2f}s")
+        else:
+            parts.append("checkpoint=N/A")
+        if isinstance(t_rllib, (int, float)):
+            parts.append(f"rllib_iter={t_rllib:.2f}s")
+        if isinstance(t_wall, (int, float)):
+            parts.append(f"wall_iter={t_wall:.2f}s")
+        if parts:
+            print(f"\n  ⏱️  TIMING")
+            print(f"     " + " | ".join(parts))
+
         # === TRIGGER ASSESSMENT ===
         print(f"\n  {'─' * 60}")
         print(f"  🔍 TRIGGER ASSESSMENT")
