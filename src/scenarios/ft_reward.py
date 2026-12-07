@@ -110,7 +110,6 @@ def fixed_time_env_kwargs(
         "per_ts_constraints": env_cfg["per_ts_constraints"],
         "green_time_norm": env_cfg["green_time_norm"],
         "aggregation": env_cfg["aggregation"],
-        "compat_legacy": env_cfg["compat_legacy"],
         "init_green": env_cfg["init_green"],
         "fixed_plan": env_cfg["fixed_plan"],
         "add_system_info": False,

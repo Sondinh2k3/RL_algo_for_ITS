@@ -6,14 +6,9 @@ from __future__ import annotations
 
 import collections
 import json
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
 
 from scripts.train import derive_runtime_scaling
 from src.config.config_loader import (

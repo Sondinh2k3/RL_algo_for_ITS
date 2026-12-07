@@ -1,23 +1,20 @@
 """SMDP discount / time-weighted loss in MGMQPPOTorchPolicy (needs Ray + PyTorch)."""
 
 import copy
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 pytest.importorskip("torch")
 pytest.importorskip("ray.rllib")
 
-import gymnasium as gym  # noqa: E402
-from ray.rllib.algorithms.ppo.ppo_torch_policy import PPOTorchPolicy  # noqa: E402
-from ray.rllib.evaluation.postprocessing import Postprocessing, compute_advantages  # noqa: E402
-from ray.rllib.policy.sample_batch import SampleBatch, concat_samples  # noqa: E402
+import gymnasium as gym
+from ray.rllib.algorithms.ppo.ppo_torch_policy import PPOTorchPolicy
+from ray.rllib.evaluation.postprocessing import Postprocessing, compute_advantages
+from ray.rllib.policy.sample_batch import SampleBatch, concat_samples
 
-from src.algorithm.mgmq_ppo import (  # noqa: E402
+from src.algorithm.mgmq_ppo import (
     CYCLE_GROUP,
     CYCLE_WEIGHT,
     MGMQPPOConfig,

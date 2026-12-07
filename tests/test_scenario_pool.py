@@ -19,9 +19,8 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
 
-from src.environment.scenario_sampler import BASE_INDEX, ScenarioSampler  # noqa: E402
+from src.environment.scenario_sampler import BASE_INDEX, ScenarioSampler
 
 NET_DIR = ROOT / "network" / "leductho"
 SUMO_AVAILABLE = shutil.which("sumo") is not None and (NET_DIR / "leductho.net.xml").exists()
@@ -228,7 +227,7 @@ def _env_kwargs(**over):
         reward_fn=["queue", "throughput"], reward_weights=[0.7, 0.3], action_mode="discrete_adjustment",
         additional_sumo_cmd=f"-a {base / 'detector.add.xml'} --step-length 1 --no-internal-links true "
                             "--ignore-route-errors",
-        sumo_seed=42, sumo_warnings=False, compat_legacy=False, cycle_seed=7,
+        sumo_seed=42, sumo_warnings=False, cycle_seed=7,
         cycle_config={"mode": "random", "default": 120, "reference": 120,
                       "random": {"choices": [90, 105, 120, 135]}},
     )
@@ -292,7 +291,6 @@ def test_smoke_train_with_validation(tmp_path):
     script = f"""
 import sys, json
 sys.argv = ["train"]
-sys.path.insert(0, {str(ROOT)!r})
 import scripts.train as T
 from src.config import *
 cfg = load_model_config()
@@ -311,7 +309,7 @@ T.train_mgmq_ppo(network_name="leductho", net_file=net["net_file"], route_file=n
     policy_hidden_dims=[128, 64], value_hidden_dims=[256, 128, 64], dropout=0.1,
     reward_fn=["queue", "throughput"], reward_weights=[0.7, 0.3], action_mode="discrete_adjustment",
     train_batch_size=96, minibatch_size=48, num_sgd_iter=1,
-    cycle_config=env["cycle_config"], compat_legacy=env["compat_legacy"],
+    cycle_config=env["cycle_config"],
     green_time_norm=env["green_time_norm"], aggregation=env["aggregation"],
     scenario_cfg=sc, scenario_pool=pool, val_pool=val, val_every=1)
 """

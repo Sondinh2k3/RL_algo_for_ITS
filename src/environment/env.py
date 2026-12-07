@@ -105,7 +105,6 @@ class SumoEnvironment(gym.Env):
         per_ts_constraints: Optional[dict] = None,  # {ts_id: {"min_green": .., "max_green": ..}}
         green_time_norm: Optional[float] = None,  # Global green-ratio feature scale (None → max_green)
         aggregation: Optional[dict] = None,  # {"sampling_interval_s": 10}
-        compat_legacy: bool = True,  # Reproduce the pre-heterogeneous-cycle behaviour exactly
         init_green: str = "equal",  # "equal" | "native_scaled"
         fixed_plan: Optional[str] = None,  # fixed_ts baseline plan: "native" | "scaled_native"
         worker_index: int = 0,  # RLlib EnvContext.worker_index (seeds the cycle scheduler)
@@ -218,7 +217,6 @@ class SumoEnvironment(gym.Env):
             per_ts_constraints=per_ts_constraints,
             green_time_norm=green_time_norm,
             aggregation=aggregation,
-            compat_legacy=compat_legacy,
             init_green=init_green,
             fixed_plan=fixed_plan,
             # Distinct but reproducible cycle draws per (seed, worker, vector env).

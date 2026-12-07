@@ -25,7 +25,6 @@ POLICY_ENV_KEYS = (
     "max_neighbors",
     "window_size",
     "use_phase_standardizer",
-    "compat_legacy",
     "green_time_norm",
     "aggregation",
     "init_green",

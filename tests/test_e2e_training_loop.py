@@ -12,10 +12,7 @@ import pytest
 import torch
 import torch.nn as nn
 import numpy as np
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
 class TestMinimalTrainingStep:
@@ -160,7 +157,3 @@ class TestValueFunctionTraining:
         optimizer.step()
         
         assert torch.isfinite(value_loss), f"Value loss should be finite, got {value_loss.item()}"
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

@@ -14,10 +14,7 @@ Key validations:
 import pytest
 import torch
 import numpy as np
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
 class TestMGMQEncoder:
@@ -159,7 +156,3 @@ class TestMGMQTorchModel:
         assert value.shape == (batch_size,), \
             f"Expected value shape ({batch_size},), got {value.shape}"
         assert not torch.isnan(value).any(), "Value should not contain NaN"
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

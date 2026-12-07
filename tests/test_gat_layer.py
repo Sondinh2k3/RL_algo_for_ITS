@@ -17,13 +17,9 @@ Usage:
     python tests/test_gat_layer.py
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import torch
 try:
-    import pytest
     HAS_PYTEST = True
 except ImportError:
     HAS_PYTEST = False
@@ -715,22 +711,3 @@ def run_all_tests():
     print("\n" + "=" * 70)
     print(" ✅ ALL TESTS PASSED SUCCESSFULLY!")
     print("=" * 70)
-
-
-if __name__ == "__main__":
-    import argparse
-    
-    parser = argparse.ArgumentParser(description="Test GAT Layer modules")
-    parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
-    parser.add_argument("--pytest", action="store_true", help="Run with pytest")
-    
-    args = parser.parse_args()
-    
-    if args.pytest:
-        if HAS_PYTEST:
-            pytest.main([__file__, "-v", "-s"])
-        else:
-            print("pytest is not installed. Running tests directly...")
-            run_all_tests()
-    else:
-        run_all_tests()

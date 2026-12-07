@@ -11,12 +11,7 @@ Key validations:
 3. RHT compliance: N→E is Left, N→W is Right
 """
 
-import pytest
-import sys
-from pathlib import Path
 
-# Add project root to path
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
 class TestDiffCalculation:
@@ -153,7 +148,3 @@ class TestMovementTypeEnum:
         movement_types = [m for m in MovementType]
         assert len(movement_types) == 12, \
             f"Expected 12 movement types, got {len(movement_types)}"
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

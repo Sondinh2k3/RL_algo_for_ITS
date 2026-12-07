@@ -178,7 +178,6 @@ class NeighborTemporalObservationFunction(ObservationFunction):
         self.neighbor_provider = neighbor_provider
         self.max_neighbors = max_neighbors
         self.window_size = getattr(ts, "window_size", window_size)
-        self.compat_legacy = bool(getattr(ts, "compat_legacy", True))
         # Neighbour snapshots [K, 56] taken at THIS agent's decision instants.
         # Recreated with the TrafficSignal on every episode reset.
         self._neighbor_hist: deque = deque(maxlen=self.window_size)
@@ -207,43 +206,8 @@ class NeighborTemporalObservationFunction(ObservationFunction):
             padded[:rows, :cols] = self_features[:rows, :cols]
             self_features = padded
 
-        # --- Neighbour features ---
-        if not self.compat_legacy:
-            neighbor_features, neighbor_mask, neighbor_directions = self._synced_neighbor_obs()
-            return {
-                "self_features": self_features,
-                "neighbor_features": neighbor_features,
-                "neighbor_mask": neighbor_mask,
-                "neighbor_directions": neighbor_directions,
-                "action_mask": np.array(self.ts.get_action_mask(), dtype=np.float32),
-            }
-
-        neighbor_features = np.zeros((K, T, feature_dim), dtype=np.float32)
-        neighbor_mask = np.zeros(K, dtype=np.float32)
-
-        if self.neighbor_provider is not None:
-            neighbor_ids = self.neighbor_provider.get_neighbor_ids(self.ts.id)
-            if neighbor_ids:
-                neighbor_ids = sorted(neighbor_ids)
-            for i, nid in enumerate(neighbor_ids[:K]):
-                if nid is None:
-                    continue
-                nh = self.neighbor_provider.get_observation_history(nid, T)
-                if nh and len(nh) > 0:
-                    try:
-                        arr = np.array(
-                            [self._extract_features(o) for o in nh], dtype=np.float32
-                        )
-                        arr = np.clip(arr.reshape(-1, feature_dim)[-T:], 0.0, 1.0)
-                        if arr.shape == neighbor_features[i].shape:
-                            neighbor_features[i] = arr
-                            neighbor_mask[i] = 1.0
-                    except Exception:
-                        pass
-
-        # --- Directions ---
-        neighbor_directions = self._get_neighbor_directions()
-
+        # --- Neighbour features (same window as this agent's decision) ---
+        neighbor_features, neighbor_mask, neighbor_directions = self._synced_neighbor_obs()
         return {
             "self_features": self_features,
             "neighbor_features": neighbor_features,

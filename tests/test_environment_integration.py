@@ -11,10 +11,8 @@ and the MGMQ model, focusing on:
 
 import pytest
 import numpy as np
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
 # Skip these tests if SUMO is not available
@@ -169,7 +167,3 @@ class TestPhaseConfig:
             for direction in ['N', 'E', 'S', 'W']:
                 assert direction in direction_map, \
                     f"Intersection {ts_id} missing direction {direction}"
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

@@ -265,14 +265,10 @@ environment:
   aggregation:
     sampling_interval_s: 10    # lấy mẫu detector mỗi 10s
 
-  # true: tái tạo CHÍNH XÁC hành vi cũ (trung bình 5 mẫu cuối, feature lân cận lấy từ
-  # lần quyết định trước của nút lân cận, thứ tự hướng lân cận cũ). Dùng để eval checkpoint cũ.
-  compat_legacy: false
-
   init_green: equal            # equal | native_scaled
 
   # Baseline fixed-time (fixed_ts=True): native | scaled_native.
-  # null → scaled_native (hoặc native khi compat_legacy=true).
+  # null → scaled_native.
   fixed_plan: null
   # ------------------------------------------------------------------
   # Action modes reference

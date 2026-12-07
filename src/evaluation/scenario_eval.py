@@ -54,7 +54,6 @@ BASELINE_ENV_FINGERPRINT_KEYS = (
     "per_ts_constraints",
     "green_time_norm",
     "aggregation",
-    "compat_legacy",
     "init_green",
     "fixed_plan",
     "warmup",

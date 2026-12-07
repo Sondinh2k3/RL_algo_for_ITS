@@ -11,13 +11,9 @@ Key validations:
 3. Action values are within expected bounds
 """
 
-import pytest
 import torch
 import numpy as np
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 
 class TestCheckpointLoading:
@@ -159,7 +155,3 @@ class TestGreenTimeConversion:
         expected_green = cycle_time / num_phases  # 22.5s each
         assert np.allclose(green_times, expected_green), \
             f"Uniform action should give equal greens ({expected_green}s), got {green_times}"
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

@@ -18,9 +18,8 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
 
-from src.config.config_loader import (  # noqa: E402
+from src.config.config_loader import (
     DEFAULT_SUMO_OPTS,
     build_sumo_args,
     fraction_schedule_to_timesteps,
@@ -30,14 +29,14 @@ from src.config.config_loader import (  # noqa: E402
     load_scenario_pool,
     regime_from_level,
 )
-from src.environment.scenario_sampler import (  # noqa: E402
+from src.environment.scenario_sampler import (
     ScenarioSampler,
     WarmupSampler,
     apply_regime_floor,
     regime_index,
 )
-from src.scenarios.labels import label_regime, label_status, relative_slope, run_metrics, sustainable  # noqa: E402
-from src.scenarios.sampling import (  # noqa: E402
+from src.scenarios.labels import label_regime, label_status, relative_slope, run_metrics, sustainable
+from src.scenarios.sampling import (
     deep_merge,
     intended_regime_sequence,
     largest_remainder,
@@ -421,7 +420,7 @@ def _env_kwargs(route_files, **over):
                                             str(LDT / "detector.add.xml")),
         reward_fn=rew["reward_fn"], reward_weights=rew["reward_weights"], use_phase_standardizer=True,
         use_neighbor_obs=True, max_neighbors=4, sumo_seed=42, sumo_warnings=False,
-        cycle_config=build_cycle_override(env["cycle_config"], "native"), compat_legacy=False,
+        cycle_config=build_cycle_override(env["cycle_config"], "native"),
         aggregation={"sampling_interval_s": 10}, add_per_agent_info=True, add_system_info=False,
         action_mode="discrete_adjustment",
     )

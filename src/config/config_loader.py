@@ -242,7 +242,6 @@ def get_env_config(config: Dict[str, Any]) -> Dict[str, Any]:
     """Extract environment configuration from loaded config."""
     env = config.get("environment", {})
     rn = env.get("reward_norm", {})
-    has_cycle_block = env.get("cycle") is not None
     max_green = env.get("max_green", 90)
     aggregation = dict(env.get("aggregation") or {})
     aggregation.setdefault("sampling_interval_s", 10)
@@ -264,8 +263,6 @@ def get_env_config(config: Dict[str, Any]) -> Dict[str, Any]:
         "per_ts_constraints": dict(env.get("per_ts_constraints") or {}),
         "green_time_norm": env.get("green_time_norm", max_green),
         "aggregation": aggregation,
-        # An old YAML (no `cycle` block) must behave exactly as before.
-        "compat_legacy": bool(env.get("compat_legacy", not has_cycle_block)),
         "init_green": env.get("init_green", "equal"),
         "fixed_plan": env.get("fixed_plan", None),
     }
@@ -815,69 +812,28 @@ def is_local_gnn_enabled(config: Dict[str, Any]) -> bool:
     return config.get("mgmq", {}).get("local_gnn", {}).get("enabled", False)
 
 
+# Env keys written by older runs that the environment no longer accepts.
+OBSOLETE_ENV_KEYS = ("compat_legacy",)
+
+
+def drop_obsolete_env_keys(env_config: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in env_config.items() if k not in OBSOLETE_ENV_KEYS}
+
+
 def load_training_config(checkpoint_path: str) -> Optional[Dict[str, Any]]:
-    """
-    Load training configuration from the experiment directory.
-    
-    Args:
-        checkpoint_path: Path to the checkpoint
-        
-    Returns:
-        Training configuration dict or None if not found
-    """
-    try:
-        checkpoint_dir = Path(checkpoint_path)
-        
-        # Add support for simple string paths that might handle PyArrow paths
-        if not checkpoint_dir.exists():
-            print(f"⚠ Warning: Checkpoint path does not exist: {checkpoint_path}")
-            return None
-        
-        # Try to find mgmq_training_config.json in parent directories
-        search_dirs = [
-            checkpoint_dir.parent,  # checkpoint parent
-            checkpoint_dir.parent.parent,  # experiment dir
-            checkpoint_dir.parent.parent.parent,  # results dir
-        ]
-        
-        for search_dir in search_dirs:
-            config_file = search_dir / "mgmq_training_config.json"
-            if config_file.exists():
-                print(f"✓ Found training config: {config_file}")
-                with open(config_file, "r") as f:
-                    return json.load(f)
-        
-        # Also try to find in the checkpoint directory itself
-        for parent in checkpoint_dir.parents:
-            config_file = parent / "mgmq_training_config.json"
-            if config_file.exists():
-                print(f"✓ Found training config: {config_file}")
-                with open(config_file, "r") as f:
-                    return json.load(f)
-        
-        # Fallback: Try to load from params.json (RLlib default checkpoint config)
-        params_file = checkpoint_dir.parent / "params.json"
-        if params_file.exists():
-            print(f"✓ Found RLlib params.json: {params_file}")
-            with open(params_file, "r") as f:
-                full_config = json.load(f)
-                # Extract env_config from params.json
-                if "env_config" in full_config:
-                    # Also try to retrieve network name if possible
-                    result = {"env_config": full_config["env_config"]}
-                    
-                    # Try to infer network name from path
-                    path_str = str(checkpoint_path)
-                    for net in ["grid4x4", "4x4loop", "zurich", "PhuQuoc"]:
-                        if net in path_str:
-                            result["network_name"] = net
-                            break
-                            
-                    return result
-        
-        print("⚠ Warning: Training config not found")
+    """``mgmq_training_config.json`` of the run a checkpoint belongs to (searched upwards), or ``None``."""
+    checkpoint_dir = Path(checkpoint_path)
+    if not checkpoint_dir.exists():
+        print(f"⚠ Warning: Checkpoint path does not exist: {checkpoint_path}")
         return None
-        
-    except Exception as e:
-        print(f"⚠ Error loading training config: {e}")
-        return None
+    for parent in checkpoint_dir.parents:
+        config_file = parent / "mgmq_training_config.json"
+        if config_file.exists():
+            print(f"✓ Found training config: {config_file}")
+            with open(config_file, "r") as f:
+                cfg = json.load(f)
+            if isinstance(cfg.get("env_config"), dict):
+                cfg["env_config"] = drop_obsolete_env_keys(cfg["env_config"])
+            return cfg
+    print("⚠ Warning: Training config not found")
+    return None

@@ -12,12 +12,8 @@ Key validations:
 4. No invalid connections
 """
 
-import pytest
 import torch
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.models.gat_layer import get_lane_conflict_matrix, get_lane_cooperation_matrix
 
@@ -203,7 +199,3 @@ class TestMatricesDisjoint:
             overlap_ratio = overlap / min_edges
             # This is a soft assertion - just log it
             print(f"Overlap ratio: {overlap_ratio:.2%} ({overlap}/{min_edges})")
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

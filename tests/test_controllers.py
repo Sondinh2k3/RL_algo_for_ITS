@@ -1,15 +1,10 @@
 """Inference controllers: max-pressure core, controller registry, MP / fixed-time in SUMO."""
 
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
-
-from src.controllers import (  # noqa: E402
+from src.controllers import (
     FixedTimeController,
     MaxPressureController,
     allocate_green,

@@ -5,11 +5,7 @@ Tests the RunningMeanStd and reward normalization in env.py
 """
 
 import numpy as np
-import sys
-from pathlib import Path
 
-# Add project root to path
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.environment.reward_normalizer import ReturnNormalizer, RunningMeanStd
 
@@ -201,26 +197,3 @@ def test_return_normalizer_groups_state_backcompat():
     old = ReturnNormalizer(gamma=0.99)
     old.set_state({"rms": {"mean": 0.0, "var": 4.0, "count": 10.0}, "returns": {}})
     assert old.rms_by_group[0] is old.rms and float(old.rms.var) == 4.0
-
-if __name__ == "__main__":
-    print("=" * 60)
-    print("REWARD NORMALIZATION TESTS")
-    print("=" * 60)
-    
-    try:
-        test_running_mean_std_basic()
-        test_running_mean_std_batch()
-        test_nan_handling()
-        test_normalization()
-        test_reward_normalizer()
-        test_extreme_values()
-        test_zero_variance()
-        
-        print("\n" + "=" * 60)
-        print("✓ ALL TESTS PASSED")
-        print("=" * 60)
-    except Exception as e:
-        print(f"\n✗ TEST FAILED: {e}")
-        import traceback
-        traceback.print_exc()
-        sys.exit(1)

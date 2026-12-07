@@ -9,26 +9,23 @@ Tests 5-6 need SUMO (``$SUMO_HOME``) and run on the ``leductho`` network.
 
 import json
 import os
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT))
 
-from src.environment.cycle_schedule import (  # noqa: E402
+from src.environment.cycle_schedule import (
     CycleScheduler,
     TsTimingInfo,
     expected_decisions_per_agent,
 )
-from src.environment.observations import (  # noqa: E402
+from src.environment.observations import (
     DefaultObservationFunction,
     NeighborTemporalObservationFunction,
 )
-from src.environment.traffic_signal import (  # noqa: E402
-    MAX_HISTORY_SAMPLES,
+from src.environment.traffic_signal import (
     TrafficSignal,
     _rebalance_to_total,
 )
@@ -117,7 +114,6 @@ def make_ts(
     transition=None,
     min_green=10,
     max_green=90,
-    compat_legacy=False,
     green_time_norm=None,
     observation_class=DefaultObservationFunction,
     neighbor_provider=None,
@@ -144,7 +140,6 @@ def make_ts(
         max_neighbors=4,
         action_mode=action_mode,
         fixed_transition_time=float(transition),
-        compat_legacy=compat_legacy,
         green_time_norm=green_time_norm,
         **kwargs,
     )
@@ -274,7 +269,7 @@ def _drive(provider, ts, until):
 
 def test_window_aggregation_own_cycle():
     provider = FakeDataProvider()
-    ts = make_ts(provider, cycle=150, compat_legacy=False)
+    ts = make_ts(provider, cycle=150)
     _drive(provider, ts, 450)
     samples = np.array(list(ts._sample_times))
     expected = float(np.mean(samples[(samples > 300) & (samples <= 450)] / 1000.0))
@@ -285,25 +280,13 @@ def test_window_aggregation_own_cycle():
     assert ts.get_lanes_queue_by_detectors(window_s=90) == pytest.approx([exp90] * 4)
 
 
-def test_window_aggregation_legacy_last_five():
-    provider = FakeDataProvider()
-    ts = make_ts(provider, cycle=150, compat_legacy=True)
-    _drive(provider, ts, 450)
-    samples = np.array(list(ts._sample_times))
-    expected = float(np.mean(samples[-MAX_HISTORY_SAMPLES:] / 1000.0))
-    assert ts.get_lanes_queue_by_detectors() == pytest.approx([expected] * 4)
-
-
 def test_reward_history_keeps_full_cycle():
     provider = FakeDataProvider()
-    new = make_ts(provider, cycle=150, compat_legacy=False)
-    legacy = make_ts(provider, ts_id="B0", cycle=150, compat_legacy=True)
+    ts = make_ts(provider, cycle=150)
     while provider.t < 150:
         provider.t += 1
-        new.update_detectors_history()
-        legacy.update_detectors_history()
-    assert len(new.reward_metrics_history["waiting_time"]) == 15
-    assert len(legacy.reward_metrics_history["waiting_time"]) == MAX_HISTORY_SAMPLES
+        ts.update_detectors_history()
+    assert len(ts.reward_metrics_history["waiting_time"]) == 15
 
 
 # ---------------------------------------------------------------------------
@@ -319,10 +302,10 @@ def test_green_ratio_uses_global_norm():
     assert ratios[:2] == pytest.approx([72 / 90, 72 / 90])
     assert np.all(ratios[2:] == 0)
 
-    legacy = make_ts(provider, ts_id="B0", cycle=150, num_phases=2, transition=6, min_green=10,
-                     max_green=100, green_time_norm=None, action_mode="ratio")
-    legacy.current_green_times = [72, 72]
-    assert legacy.get_green_time_ratios()[:2] == pytest.approx([0.72, 0.72])
+    default_norm = make_ts(provider, ts_id="B0", cycle=150, num_phases=2, transition=6, min_green=10,
+                           max_green=100, green_time_norm=None, action_mode="ratio")
+    default_norm.current_green_times = [72, 72]
+    assert default_norm.get_green_time_ratios()[:2] == pytest.approx([0.72, 0.72])  # None → max_green
 
 
 # ---------------------------------------------------------------------------
@@ -350,26 +333,21 @@ class FakeNeighborProvider:
         ts = self.traffic_signals.get(ts_id)
         return None if ts is None else ts.compute_features_snapshot(window_s)
 
-    def get_observation_history(self, ts_id, window_size):
-        ts = self.traffic_signals.get(ts_id)
-        return None if ts is None else ts.get_observation_history(window_size)
-
-
-def _neighbor_setup(compat_legacy):
+def _neighbor_setup():
     provider = FakeDataProvider()
     signals = {}
     # Unsorted adjacency on purpose: Z (East) listed before B (South).
     nprov = FakeNeighborProvider(signals, {"A": ["Z", "B"]}, {"A": {"Z": 1, "B": 2}})
     for ts_id, cycle in (("A", 90), ("B", 150), ("Z", 120)):
         signals[ts_id] = make_ts(
-            provider, ts_id=ts_id, cycle=cycle, compat_legacy=compat_legacy,
+            provider, ts_id=ts_id, cycle=cycle,
             observation_class=NeighborTemporalObservationFunction, neighbor_provider=nprov,
         )
     return provider, signals
 
 
 def test_neighbor_directions_follow_sorted_order():
-    provider, signals = _neighbor_setup(compat_legacy=False)
+    provider, signals = _neighbor_setup()
     _drive(provider, signals["A"], 90)
     obs = signals["A"].compute_observation()
     # sorted → [B, Z]; B is South (2/4), Z is East (1/4)
@@ -379,7 +357,7 @@ def test_neighbor_directions_follow_sorted_order():
 
 
 def test_neighbor_features_same_window_as_decider():
-    provider, signals = _neighbor_setup(compat_legacy=False)
+    provider, signals = _neighbor_setup()
     while provider.t < 450:
         provider.t += 1
         for ts in signals.values():
@@ -506,7 +484,6 @@ def test_sumo_async_cycles():
     per_ts = dict(zip(ts_ids, (90, 120, 145)))
     env = _leductho_env(
         cycle_config={"mode": "per_ts", "default": 120, "reference": 120, "per_ts": per_ts},
-        compat_legacy=False,
     )
     try:
         obs, _ = env.reset(seed=1)
@@ -539,8 +516,7 @@ def test_sumo_phase_period_equals_cycle():
     ts_ids = list(json.loads((ROOT / "network/leductho/intersection_config.json").read_text())["intersections"])
     per_ts = dict(zip(ts_ids, (90, 120, 145)))
     env = _leductho_env(
-        cycle_config={"mode": "per_ts", "default": 120, "reference": 120, "per_ts": per_ts},
-        compat_legacy=False, fixed_ts=True, fixed_plan="scaled_native", num_seconds=600,
+        cycle_config={"mode": "per_ts", "default": 120, "reference": 120, "per_ts": per_ts}, fixed_ts=True, fixed_plan="scaled_native", num_seconds=600,
     )
     try:
         env.reset(seed=1)
@@ -562,40 +538,14 @@ def test_sumo_phase_period_equals_cycle():
         env.close()
 
 
-@pytest.mark.skipif(not SUMO_AVAILABLE, reason="SUMO / leductho network not available")
-def test_sumo_legacy_regression():
-    """No `cycle` block (compat_legacy, fixed 150 s) reproduces the pre-change trace.
-
-    tests/data/legacy_trace_leductho.json was recorded with the code before
-    per-intersection cycles were added (same seed, same random actions).
-    """
-    trace = json.loads((ROOT / "tests/data/legacy_trace_leductho.json").read_text())
-    env = _leductho_env(num_seconds=3600)
-    try:
-        obs, _ = env.reset(seed=42)
-        rng = np.random.default_rng(123)
-        for expected in trace:
-            actions = {ts: rng.integers(0, 7, size=8) for ts in sorted(obs)}
-            assert {k: v.tolist() for k, v in actions.items()} == expected["actions"]
-            obs, rewards, _, _ = env.step(actions)
-            assert env.sim_step == expected["t"]
-            assert {k: float(v) for k, v in rewards.items()} == expected["rewards"]
-            for ts, o in obs.items():
-                for key, val in o.items():
-                    np.testing.assert_array_equal(np.asarray(val), np.asarray(expected["obs"][ts][key]))
-    finally:
-        env.close()
-
-
 # ---------------------------------------------------------------------------
 # Config loader
 # ---------------------------------------------------------------------------
 
-def test_config_without_cycle_block_is_legacy():
+def test_config_without_cycle_block_is_fixed():
     from src.config.config_loader import get_env_config
 
     cfg = get_env_config({"environment": {"cycle_time": 150, "max_green": 90}})
-    assert cfg["compat_legacy"] is True
     assert cfg["cycle_config"]["mode"] == "fixed"
     assert cfg["cycle_config"]["default"] == 150 and cfg["cycle_config"]["reference"] == 150
     assert cfg["green_time_norm"] == 90
@@ -605,7 +555,6 @@ def test_config_cycle_block_and_validation():
     from src.config.config_loader import get_env_config
 
     cfg = get_env_config({"environment": {"cycle_time": 150, "cycle": RANDOM_CFG}})
-    assert cfg["compat_legacy"] is False
     assert cfg["cycle_config"]["mode"] == "random"
     with pytest.raises(ValueError, match="max_retention_s"):
         get_env_config({"environment": {"cycle": {**RANDOM_CFG, "max_retention_s": 100}}})
@@ -690,8 +639,7 @@ def test_sumo_rl_mode_real_phase_durations():
     ts_ids = list(json.loads((ROOT / "network/leductho/intersection_config.json").read_text())["intersections"])
     per_ts = dict(zip(ts_ids, (90, 120, 145)))
     env = _leductho_env(
-        cycle_config={"mode": "per_ts", "default": 120, "reference": 120, "per_ts": per_ts},
-        compat_legacy=False, num_seconds=900,
+        cycle_config={"mode": "per_ts", "default": 120, "reference": 120, "per_ts": per_ts}, num_seconds=900,
     )
     try:
         sim = env.simulator

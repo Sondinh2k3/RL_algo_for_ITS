@@ -102,24 +102,6 @@ class NeighborProvider:
         ts = self.traffic_signals.get(ts_id)
         return None if ts is None else ts.compute_features_snapshot(window_s)
 
-    def get_observation_history(self, ts_id: str, window_size: int) -> Optional[List]:
-        """Get observation history for a traffic signal.
-        
-        Args:
-            ts_id: Traffic signal ID
-            window_size: Number of historical timesteps (T)
-            
-        Returns:
-            List of observations [T, feature_dim] or None if not available
-        """
-        if ts_id not in self.traffic_signals:
-            return None
-            
-        ts = self.traffic_signals[ts_id]
-        if hasattr(ts, 'get_observation_history'):
-            return ts.get_observation_history(window_size)
-        return None
-    
     def update_traffic_signals(self, traffic_signals: dict):
         """Update traffic signals reference (called after _build_traffic_signals).
         
@@ -323,7 +305,6 @@ class SumoSimulator(SimulatorAPI):
         per_ts_constraints: Optional[Dict[str, Dict[str, int]]] = None,  # {ts_id: {min_green, max_green}}
         green_time_norm: Optional[float] = None,  # Global green-ratio feature scale (None → max_green)
         aggregation: Optional[Dict[str, Any]] = None,  # {"sampling_interval_s": 10}
-        compat_legacy: bool = True,  # Reproduce pre-heterogeneous-cycle behaviour exactly
         init_green: str = "equal",  # "equal" | "native_scaled"
         fixed_plan: Optional[str] = None,  # fixed_ts baseline plan: "native" | "scaled_native"
         cycle_seed: Any = None,  # Seed for the CycleScheduler RNG
@@ -389,10 +370,9 @@ class SumoSimulator(SimulatorAPI):
         self.green_time_norm = green_time_norm
         self.aggregation = dict(aggregation or {})
         self.sampling_interval_s = float(self.aggregation.get("sampling_interval_s", 10))
-        self.compat_legacy = bool(compat_legacy)
         self.init_green = init_green
         if fixed_plan is None:
-            fixed_plan = "native" if self.compat_legacy else "scaled_native"
+            fixed_plan = "scaled_native"
         if fixed_plan not in ("native", "scaled_native"):
             raise ValueError(f"fixed_plan must be 'native' or 'scaled_native', got {fixed_plan!r}")
         self.fixed_plan = fixed_plan
@@ -767,11 +747,7 @@ class SumoSimulator(SimulatorAPI):
             ts = self.traffic_signals.get(ts_id)
             if ts is None:
                 continue
-            if self.compat_legacy:
-                emit = ts.time_to_act or self.fixed_ts or self.gridlock_truncated
-            else:
-                emit = ts.time_to_act or episode_over
-            if emit:
+            if ts.time_to_act or episode_over:
                 observations[ts_id] = ts.compute_observation()
                 rewards[ts_id] = ts.compute_reward()
         
@@ -1068,10 +1044,10 @@ class SumoSimulator(SimulatorAPI):
         ``(-t_w) mod C_prog`` (``setPhase`` + ``setPhaseDuration``). This only
         changes the programs' offsets, identically for every controller (AI,
         max-pressure, fixed-time), so warm-up trajectories stay paired. Skipped
-        without warm-up and in ``compat_legacy`` mode (exact legacy behaviour).
+        without warm-up.
         """
         t_w = int(self.current_warmup or 0)
-        if t_w <= 0 or self.compat_legacy:
+        if t_w <= 0:
             return
         tl = self.sumo.trafficlight
         for ts_id in self.traffic_signals:
@@ -1433,7 +1409,6 @@ class SumoSimulator(SimulatorAPI):
                     green_time_norm=self.green_time_norm,
                     sampling_interval_s=self.sampling_interval_s,
                     max_retention_s=self.max_retention_s,
-                    compat_legacy=self.compat_legacy,
                     init_green=self.init_green,
                     native_greens=timing.native_greens,
                 )
@@ -1503,8 +1478,6 @@ class SumoSimulator(SimulatorAPI):
         if cycle == int(round(timing.native_cycle)):
             return
         if self.fixed_plan == "native":
-            if self.compat_legacy:
-                return  # legacy baseline: native program, decisions every C_i
             raise ValueError(
                 f"fixed_plan='native' requires cycle.mode='native': {ts_id} has "
                 f"C={cycle}s but its native cycle is {timing.native_cycle}s"

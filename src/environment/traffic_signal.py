@@ -46,7 +46,6 @@ NUM_STANDARD_PHASES = 8
 MIN_GAP = 2.5            # SUMO default gap
 DEFAULT_AVG_VEH_LEN = 3.0
 SAMPLING_INTERVAL_S = 10  # default detector sampling interval (s)
-MAX_HISTORY_SAMPLES = 5   # samples averaged per cycle in compat_legacy mode
 
 
 def _rebalance_to_total(
@@ -176,16 +175,12 @@ class TrafficSignal:
         green_time_norm: Optional[float] = None,
         sampling_interval_s: float = float(SAMPLING_INTERVAL_S),
         max_retention_s: float = 400.0,
-        compat_legacy: bool = True,
         init_green: str = "equal",
         native_greens: Optional[List[float]] = None,
     ):
         # Identity & timing
         self.id = ts_id
         # delta_time / min_green / max_green are this intersection's own values.
-        # compat_legacy=True reproduces the pre-heterogeneous-cycle behaviour
-        # (last-5-samples aggregation, stale neighbour features).
-        self.compat_legacy = bool(compat_legacy)
         self.green_time_norm = green_time_norm
         self.sampling_interval_s = float(sampling_interval_s)
         self.max_retention_s = float(max_retention_s)
@@ -313,11 +308,8 @@ class TrafficSignal:
             for metric in ("density", "queue", "occupancy", "average_speed")
         }
         self._last_sampling_time = -self.sampling_interval_s
-        if self.compat_legacy:
-            self._reward_history_max = MAX_HISTORY_SAMPLES
-        else:
-            # Keep every sample of the current cycle.
-            self._reward_history_max = int(math.ceil(self.delta_time / self.sampling_interval_s)) + 2
+        # Keep every sample of the current cycle.
+        self._reward_history_max = int(math.ceil(self.delta_time / self.sampling_interval_s)) + 2
 
         # Observation history for spatio-temporal models
         self.observation_history: List[Any] = []
@@ -834,7 +826,7 @@ class TrafficSignal:
             self._append_history(self.reward_metrics_history[name], fn(), self._reward_history_max)
 
     @staticmethod
-    def _append_history(buf: list, value: float, max_size: int = MAX_HISTORY_SAMPLES) -> None:
+    def _append_history(buf: list, value: float, max_size: int) -> None:
         buf.append(value)
         if len(buf) > max_size:
             del buf[:-max_size]
@@ -947,9 +939,7 @@ class TrafficSignal:
         return cls._safe_mean(selected, fallback)
 
     def _history_mean(self, hist, fallback: float, window_s: Optional[float] = None) -> float:
-        """Aggregate one detector buffer: last-5 (legacy) or time window (default: own cycle)."""
-        if self.compat_legacy:
-            return self._safe_mean(list(hist)[-MAX_HISTORY_SAMPLES:], fallback)
+        """Mean of one detector buffer over a time window (default: this intersection's cycle)."""
         window_s = window_s or self.delta_time
         now = self.data_provider.get_sim_time()
         return self._window_mean(hist, self._sample_times, window_s, now, fallback)

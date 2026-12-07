@@ -32,6 +32,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.config.config_loader import (
     REGIMES,
+    drop_obsolete_env_keys,
     load_scenario_pool,
     resolve_val_seeds,
     select_stratified_val_pool,
@@ -530,7 +531,7 @@ def main() -> None:
         seed_list = seed_list[: max(1, int(args.max_seeds))]
 
     # Reconstruct scenario_cfg & val_pool
-    env_config = dict(train_cfg["env_config"])
+    env_config = drop_obsolete_env_keys(train_cfg["env_config"])
     scenario_cfg = dict(env_config.get("scenario_cfg") or {})
     scenario_cfg.setdefault("manifest", sc_info["manifest"])
     network_dir = sc_info.get("network_dir") or scenario_cfg.get("network_dir") or str(

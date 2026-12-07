@@ -492,7 +492,6 @@ def train_mgmq_ppo(
     per_ts_constraints: dict = None,
     green_time_norm: float = None,
     aggregation: dict = None,
-    compat_legacy: bool = True,
     init_green: str = "equal",
     ppo_cfg: dict = None,            # Extra PPO keys: smdp_discount, time_weighted_loss, ...
     # Multi-scenario training (None → every episode uses route_file)
@@ -604,7 +603,7 @@ def train_mgmq_ppo(
     print("-"*80)
     print("Cycle schedule:")
     print(f"  mode={cycle_config.get('mode')}, default={cycle_config.get('default')}, "
-          f"reference={cycle_config.get('reference')}, compat_legacy={compat_legacy}")
+          f"reference={cycle_config.get('reference')}")
     print(f"  smdp_discount={ppo_cfg.get('smdp_discount', False)}, "
           f"time_weighted_loss={ppo_cfg.get('time_weighted_loss', False)}, "
           f"group_adv_norm={ppo_cfg.get('group_adv_norm', False)}")
@@ -732,7 +731,6 @@ def train_mgmq_ppo(
             "per_ts_constraints": per_ts_constraints or {},
             "green_time_norm": green_time_norm,
             "aggregation": aggregation or {"sampling_interval_s": 10},
-            "compat_legacy": compat_legacy,
             "init_green": init_green,
             "cycle_seed": seed,
             # SMDP return discount for the reward normalizer must match PPO.
@@ -1315,7 +1313,6 @@ if __name__ == "__main__":
         per_ts_constraints=env_cfg["per_ts_constraints"],
         green_time_norm=env_cfg["green_time_norm"],
         aggregation=env_cfg["aggregation"],
-        compat_legacy=env_cfg["compat_legacy"],
         init_green=env_cfg["init_green"],
         ppo_cfg=ppo_cfg,
         scenario_cfg=scenario_cfg,

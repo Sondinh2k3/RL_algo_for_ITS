@@ -122,7 +122,6 @@ def build_base_env_config(yaml_config: Dict[str, Any], network_name: str, args) 
         "per_ts_constraints": env_cfg["per_ts_constraints"],
         "green_time_norm": env_cfg["green_time_norm"],
         "aggregation": env_cfg["aggregation"],
-        "compat_legacy": env_cfg["compat_legacy"],
         "init_green": env_cfg["init_green"],
         "fixed_plan": env_cfg.get("fixed_plan"),
         # Evaluation conditions (same as eval_mgmq_ppo.py / eval_baseline_reward.py).
