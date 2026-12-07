@@ -106,15 +106,14 @@ Metric `raw_reward_time_weighted = Σ(r · C_i) / num_seconds / N_agents` so sá
 python scripts/train.py --network leductho --iterations 1 --workers 1 --num-seconds 900
 
 # Eval ở chu kỳ do người dùng chọn
-python scripts/eval_mgmq_ppo.py --checkpoint <ckpt> --network leductho --cycle-mode fixed --cycle-default 120
-python scripts/eval_mgmq_ppo.py --checkpoint <ckpt> --network leductho \
+python scripts/run_inference.py --controller ai --checkpoint <ckpt> --network leductho --cycle-mode fixed --cycle-default 120
+python scripts/run_inference.py --controller ai --checkpoint <ckpt> --network leductho \
     --cycle-mode per_ts --cycle-per-ts '{"A0": 90, "A1": 120}'
 
 # Baseline fixed-time ở cùng các chu kỳ (greens gốc scale về C_i − transition)
-python tools/eval_baseline_reward.py --network leductho --cycle-mode fixed --cycle-default 120 --fixed-plan scaled_native
+python scripts/run_inference.py --controller ft --network leductho --cycle-mode fixed --cycle-default 120 --fixed-plan scaled_native
 ```
 
-Checkpoint cũ (env_config không có `cycle_config`) được eval tự động với `compat_legacy=True` ở chu kỳ lúc train.
 Kết quả eval ghi `cycle_times` của từng nút.
 
 Baseline `fixed_ts`: `scaled_native` đặt một lần các pha xanh = greens gốc scale về `C_i − transition`

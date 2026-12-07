@@ -48,7 +48,7 @@ src/models/
 
 scripts/
 ├── train.py     # Training script
-└── eval_mgmq_ppo.py      # Evaluation script
+└── run_inference.py      # AI / max-pressure / fixed-time inference
 ```
 
 ## Usage
@@ -84,14 +84,14 @@ python scripts/train.py \
 
 ```bash
 # Evaluate a trained model
-python scripts/eval_mgmq_ppo.py \
+python scripts/run_inference.py --controller ai \
     --checkpoint ./results_mgmq/experiment_name/checkpoint_xxx \
     --network grid4x4 \
     --episodes 10 \
     --output results.json
 
 # With SUMO GUI
-python scripts/eval_mgmq_ppo.py \
+python scripts/run_inference.py --controller ai \
     --checkpoint ./results_mgmq/experiment_name/checkpoint_xxx \
     --network grid4x4 \
     --gui

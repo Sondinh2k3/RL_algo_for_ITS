@@ -33,7 +33,7 @@ detector E2 sẽ bị môi trường bỏ qua.
 Nếu chỉ có trip từ OD thật với vType trừu tượng, chuyển thành file route dùng vType cụ thể:
 
 ```bash
-python tools/fix_demand_vtypes.py --network <net> --input <od>.rou.xml --output <net>-base.rou.xml
+python scripts/fix_demand_vtypes.py --network <net> --input <od>.rou.xml --output <net>-base.rou.xml
 ```
 
 ## 4. Sinh bộ kịch bản
@@ -104,11 +104,10 @@ thiện quá 0,003.
 
 ```bash
 # fixed-time và AI trên cùng một lưới: {test, ood, real_base} × {chu kỳ gốc, chu kỳ lẫn lộn} × 3 seed
-python tools/eval_baseline_reward.py --network <net> --scenario-split test,ood,base \
-    --cycle-grid "native;mixed:<C_1>,<C_2>,..." --sumo-seeds 0,1,2 --out-prefix eval_results/ft_<net>
-python scripts/eval_mgmq_ppo.py --checkpoint <ckpt> --network <net> --scenario-split test,ood,base \
-    --cycle-grid "native;mixed:<C_1>,<C_2>,..." --sumo-seeds 0,1,2 --out-prefix eval_results/ai_<net>
-python scripts/compare_evals.py --ai eval_results/ai_<net>.csv --baseline eval_results/ft_<net>.csv
+python scripts/run_inference.py --controller ai,mp,ft --checkpoint <ckpt> --network <net> \
+    --scenario-split test,ood,base --cycle-grid "native;mixed:<C_1>,<C_2>,..." --sumo-seeds 0,1,2 \
+    --out-prefix eval_results/<net>
+# → eval_results/<net>_{ai,max_pressure,fixed_time}.csv và báo cáo <net>_ai_vs_fixed_time.md, ...
 ```
 
 `mixed:` nhận một chu kỳ cho mỗi nút đèn theo thứ tự `ts_ids`. `compare_evals.py` xuất bảng theo

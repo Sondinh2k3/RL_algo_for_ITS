@@ -485,7 +485,7 @@ Các metrics quan trọng cần theo dõi:
 # results_mgmq/{experiment_name}/checkpoint_XXXXXX/
 
 # Load checkpoint để tiếp tục training hoặc evaluation:
-# python scripts/eval_mgmq_ppo.py --checkpoint <path>
+# python scripts/run_inference.py --controller ai --checkpoint <path>
 ```
 
 ---

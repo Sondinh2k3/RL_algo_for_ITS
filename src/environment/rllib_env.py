@@ -1,11 +1,4 @@
-"""Shared utilities for RLlib integration with SUMO environment.
-
-This module contains common classes and functions used by both training and evaluation scripts.
-It eliminates code duplication between train.py and eval_mgmq_ppo.py.
-
-Author: Son Dinh
-Date: 2025
-"""
+"""RLlib integration: SumoMultiAgentEnv, env registration and network helpers."""
 
 import json
 from pathlib import Path

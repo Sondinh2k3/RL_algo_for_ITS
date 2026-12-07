@@ -1,5 +1,5 @@
-"""Shared helpers for the demand tools (fix_demand_vtypes, check_demand_quality,
-scripts/generate_scenarios).
+"""Shared helpers for the demand tools (scripts/fix_demand_vtypes.py, scripts/check_demand_quality.py,
+scripts/build_scenarios.py).
 
 Nothing here touches the RL environment: it only reads/writes SUMO XML and runs
 the SUMO binaries (``sumo``, ``duarouter``) as subprocesses.

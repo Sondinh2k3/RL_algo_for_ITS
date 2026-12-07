@@ -52,7 +52,7 @@ Tài liệu này mô tả chi tiết quy trình training và testing cho hệ th
 |-----------|--------|-------|--------|
 | Preprocessing | `scripts/preprocess_network.py` | `.net.xml` | `intersection_config.json` |
 | Training | `scripts/train.py` | Network files, Config | Checkpoint models |
-| Evaluation | `scripts/eval_mgmq_ppo.py` | Checkpoint, Network | Metrics JSON |
+| Evaluation | `scripts/run_inference.py` | Checkpoint, Network | Metrics JSON |
 
 ---
 
@@ -492,11 +492,11 @@ results_mgmq/
 
 ```bash
 # Cơ bản
-python scripts/eval_mgmq_ppo.py \
+python scripts/run_inference.py --controller ai \
   --checkpoint results_mgmq/experiment_name/checkpoint_000100
 
 # Với GUI SUMO
-python scripts/eval_mgmq_ppo.py \
+python scripts/run_inference.py --controller ai \
   --checkpoint results_mgmq/experiment_name/checkpoint_000100 \
   --network grid4x4 \
   --episodes 10 \
@@ -805,8 +805,7 @@ WARNING: NaN rewards detected
 
 4. **Verify network files**:
    ```bash
-   python verify_route.py  # Kiểm tra routes
-   python verify_setup.py  # Kiểm tra toàn bộ setup
+   python scripts/check_demand_quality.py --network <net> --routes <net>.rou.xml  # Kiểm tra file route
    ```
 
 ---

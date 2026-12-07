@@ -14,7 +14,7 @@ Two modes:
 * single (default): ``--episodes`` episodes on the network's base demand
   (``network.route_files``), optionally with ``--gui``;
 * grid: ``--scenario-split`` / ``--scenario-ids`` → scenario × cycle set × seed,
-  one CSV per controller (same columns as eval_mgmq_ppo.py / eval_baseline_reward.py)
+  one CSV per controller (columns: src.evaluation.scenario_eval.CSV_FIELDS)
   and, when ``fixed_time`` is among the controllers, a comparison report of every
   other controller against it (scripts/compare_evals.py).
 
@@ -73,7 +73,7 @@ from src.evaluation.scenario_eval import (  # noqa: E402
 # ----------------------------------------------------------------------------
 
 def build_base_env_config(yaml_config: Dict[str, Any], network_name: str, args) -> Dict[str, Any]:
-    """Environment config from the YAML (as eval_baseline_reward.py), without controller specifics."""
+    """Environment config from the YAML, without controller specifics."""
     yaml_config = copy.deepcopy(yaml_config)
     if network_name and network_name != yaml_config.get("network", {}).get("name"):
         yaml_config.setdefault("network", {})["name"] = network_name
@@ -124,7 +124,7 @@ def build_base_env_config(yaml_config: Dict[str, Any], network_name: str, args) 
         "aggregation": env_cfg["aggregation"],
         "init_green": env_cfg["init_green"],
         "fixed_plan": env_cfg.get("fixed_plan"),
-        # Evaluation conditions (same as eval_mgmq_ppo.py / eval_baseline_reward.py).
+        # Evaluation conditions.
         "warmup": get_warmup_config(yaml_config),
         "warmup_mode": "eval",
         "gridlock_truncate": {"enabled": False},

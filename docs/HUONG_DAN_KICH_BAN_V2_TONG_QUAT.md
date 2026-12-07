@@ -279,7 +279,7 @@ Trong `DiagnosticCallback`, in bảng theo regime: `rtw`, teleport, `gridlock_tr
 
 1. Chuẩn bị `network/<net>/`: `.net.xml`, file vType, detector (E2 phủ được hàng chờ, xem 2.2 mục 4), `.sumocfg`.
 2. `python scripts/preprocess_network.py --network <net>` (đã có sẵn) để sinh `intersection_config.json`.
-3. Nếu chỉ có trip từ OD thật, chạy `tools/fix_demand_vtypes.py` để sinh `base_file`.
+3. Nếu chỉ có trip từ OD thật, chạy `scripts/fix_demand_vtypes.py` để sinh `base_file`.
 4. `python scripts/build_scenarios.py --network <net> --jobs 8`, rồi đọc `report.md`.
 5. Train và eval theo mục 5 và 6.
 

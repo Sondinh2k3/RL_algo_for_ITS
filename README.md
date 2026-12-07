@@ -161,10 +161,10 @@ poetry install
 poetry shell
 ```
 
-### 5. Xác minh cài đặt
+### 5. Biến môi trường
 
 ```bash
-python verify_setup.py
+source env.sh   # kích hoạt .venv, đặt SUMO_HOME và PYTHONPATH
 ```
 
 ---
@@ -172,62 +172,43 @@ python verify_setup.py
 ## Cấu trúc thư mục
 
 ```
-MGMQ_for_ITS/
-├── scripts/                 # Script chính để chạy
-│   ├── preprocess_network.py   # Tiền xử lý mạng lưới (GPI + FRAP)
-│   ├── train.py       # Huấn luyện MGMQ-PPO
-│   └── eval_mgmq_ppo.py        # Đánh giá mô hình
+RL_algo_for_ITS/
+├── scripts/                     # Điểm chạy (CLI); mọi lệnh chạy từ thư mục gốc
+│   ├── preprocess_network.py       # Tạo intersection_config.json (GPI + FRAP)
+│   ├── build_scenarios.py          # Sinh bộ kịch bản nhu cầu v2 (scenarios_v2/manifest.json)
+│   ├── build_compact_manifest.py   # Rút gọn tập train thành 8 kịch bản đại diện
+│   ├── check_demand_quality.py     # Kiểm tra chất lượng file route
+│   ├── train.py                    # Huấn luyện MGMQ-PPO
+│   ├── select_checkpoint.py        # Chọn checkpoint tốt nhất (offline, trên tập val)
+│   ├── run_inference.py            # Chạy AI / max-pressure / fixed-time trên mô phỏng
+│   └── compare_evals.py            # So sánh hai CSV đánh giá → báo cáo markdown
 │
-├── src/                     # Mã nguồn chính
-│   ├── models/              # Kiến trúc MGMQ
-│   │   ├── gat_layer.py        # Graph Attention Network
-│   │   ├── graphsage_bigru.py  # GraphSAGE + Bidirectional GRU
-│   │   └── mgmq_model.py       # MGMQ Model cho RLlib
-│   │
-│   ├── environment/         # Môi trường RL
-│   │   ├── rllib_utils.py      # RLlib utilities (SumoMultiAgentEnv)
-│   │   └── drl_algo/
-│   │       ├── env.py          # SumoEnvironment (Gym/PettingZoo)
-│   │       ├── observations.py # Observation functions
-│   │       └── traffic_signal.py # Traffic signal logic
-│   │
-│   ├── sim/                 # SUMO Simulator
-│   │   ├── sumo_simulator.py         # SumoSimulator class
-│   │   └── simulator_api.py    # Abstract API
-│   │
-│   ├── preprocessing/       # Module tiền xử lý
-│   │   ├── frap.py             # FRAP phase standardization
-│   │   └── standardizer.py     # Intersection standardization
-│   │
-│   └── config/              # Cấu hình
-│       ├── model_config.yml    # Cấu hình chính (model, env, reward)
-│       └── simulation.yml      # Tham số mô phỏng
+├── src/
+│   ├── config/                  # model_config.yml (cấu hình chính) + loader
+│   ├── sim/                     # SumoSimulator: TraCI, đèn, detector, warm-up, kịch bản
+│   ├── environment/             # Môi trường RL
+│   │   ├── env.py                  # SumoEnvironment (gym)
+│   │   ├── rllib_env.py            # SumoMultiAgentEnv cho RLlib
+│   │   ├── traffic_signal.py       # Agent một nút: quan sát, hành động, reward
+│   │   ├── observations.py         # Hàm quan sát (bản thân + lân cận)
+│   │   ├── rewards.py              # Các hàm reward
+│   │   ├── reward_normalizer.py    # Chuẩn hóa return
+│   │   ├── cycle_schedule.py       # Chu kỳ theo từng nút
+│   │   └── scenario_sampler.py     # Bốc kịch bản / warm-up mỗi episode
+│   ├── preprocessing/           # GPI (standardizer.py) + FRAP (frap.py)
+│   ├── models/                  # MGMQ (GAT + GraphSAGE/Bi-GRU), MLP, phân phối hành động có mask
+│   ├── algorithm/               # MGMQ-PPO (SMDP discount, group advantage norm)
+│   ├── callbacks/               # Callback RLlib: chẩn đoán, validation, selection score
+│   ├── controllers/             # Bộ điều khiển khi inference: AI, max-pressure, fixed-time
+│   ├── evaluation/              # Đánh giá theo lưới kịch bản + validation định kỳ
+│   └── scenarios/               # Pipeline kịch bản v2: profile mạng, sinh nhu cầu, gán nhãn, FT tham chiếu
 │
-├── network/                 # Mạng lưới giao thông SUMO
-│   ├── grid4x4/                # Mạng lưới 4x4 (16 nút giao)
-│   ├── PhuQuoc/                # Mạng lưới Phú Quốc
-│   ├── zurich/                 # Mạng lưới Zurich
-│   └── ...
-│
-├── docs/                    # Tài liệu
-│   ├── MGMQ_Algorithm_Documentation.md
-│   ├── Preprocessing_Module_Documentation.md
-│   ├── Training_Testing_Pipeline.md
-│   └── Parameter_Tuning_Guide.md
-│
-├── results_mgmq/            # Kết quả huấn luyện
-│   └── mgmq_ppo_*/             # Checkpoints, logs, models
-│
-├── tests/                   # Unit tests
-│   ├── test_env.py
-│   ├── test_preprocessing.py
-│   └── ...
-│
-├── tools/                   # Công cụ hỗ trợ
-├── pyproject.toml              # Poetry dependencies
-├── poetry.lock                 # Locked versions
-├── verify_setup.py             # Kiểm tra cài đặt
-└── README.md                   # Tài liệu này
+├── network/<tên>/               # Mạng SUMO: .net.xml, detector.add.xml, intersection_config.json,
+│                                #   scenarios_v2/ (manifest, report; file .rou.xml sinh lại được)
+├── tests/                       # pytest
+├── deploy/                      # Đóng gói triển khai (traffic_rl_features, bundle_tooling, export ONNX)
+├── docs/                        # Tài liệu
+└── results_mgmq/                # Kết quả huấn luyện (không commit)
 ```
 
 ---
@@ -236,82 +217,51 @@ MGMQ_for_ITS/
 
 ### Bước 1: Tiền xử lý mạng lưới
 
-Chạy script để tạo file cấu hình JSON từ mạng lưới SUMO:
-
 ```bash
-# Xử lý tất cả các nút giao trong mạng
-python scripts/preprocess_network.py --network grid4x4
-
-# Hoặc chỉ định các nút giao cụ thể
-python scripts/preprocess_network.py --network grid4x4 --ts-ids A0 A1 B0 B1
+python scripts/preprocess_network.py --network leductho
 ```
 
-**Output:** File `network/grid4x4/intersection_config.json` chứa:
-- Thông tin làn đường chuẩn hóa
-- Ánh xạ pha đèn
-- Ma trận kết nối
-- Cấu hình lane aggregation
+Tạo `network/leductho/intersection_config.json` (ánh xạ hướng, pha chuẩn, detector theo hướng).
 
-### Bước 2: Huấn luyện mô hình
+### Bước 2: Sinh kịch bản nhu cầu
 
 ```bash
-# Huấn luyện cơ bản
-python scripts/train.py --network grid4x4 --iterations 200
-
-# Huấn luyện với nhiều workers
-python scripts/train.py \
-    --network grid4x4 \
-    --iterations 500 \
-    --workers 4 \
-    --learning-rate 3e-4
-
-# Huấn luyện với GPU và early stopping
-python scripts/train.py \
-    --network grid4x4 \
-    --iterations 1000 \
-    --workers 8 \
-    --gpu \
-    --reward-threshold -100 \
-    --patience 50
+python scripts/build_scenarios.py --network leductho --jobs 8
+python scripts/build_compact_manifest.py --network leductho   # tùy chọn: 8 kịch bản train
 ```
 
-**Output:** Thư mục `results_mgmq/mgmq_ppo_<network>_<timestamp>/` chứa:
-- `checkpoints/` - Model checkpoints
-- `logs/` - TensorBoard logs
-- `config.json` - Training configuration
-- `progress.csv` - Training metrics
+Chi tiết: [docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md](docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md).
 
-### Bước 3: Theo dõi huấn luyện
+### Bước 3: Huấn luyện
 
 ```bash
-# Mở TensorBoard
+python scripts/train.py --network leductho --iterations 50 --workers 8
 tensorboard --logdir results_mgmq/
 ```
 
-Truy cập `http://localhost:6006` để xem metrics.
-
-### Bước 4: Đánh giá mô hình
+### Bước 4: Chọn checkpoint
 
 ```bash
-# Đánh giá checkpoint
-python scripts/eval_mgmq_ppo.py \
-    --checkpoint results_mgmq/mgmq_ppo_grid4x4_xxx/checkpoint_yyy \
-    --network grid4x4 \
-    --episodes 10
-
-# Đánh giá với SUMO GUI
-python scripts/eval_mgmq_ppo.py \
-    --checkpoint results_mgmq/mgmq_ppo_grid4x4_xxx/checkpoint_yyy \
-    --network grid4x4 \
-    --gui
-
-# Lưu kết quả ra file
-python scripts/eval_mgmq_ppo.py \
-    --checkpoint results_mgmq/mgmq_ppo_grid4x4_xxx/checkpoint_yyy \
-    --network grid4x4 \
-    --episodes 20 \
-    --output evaluation_results.json
+python scripts/select_checkpoint.py --trial-dir results_mgmq/<thí nghiệm>
 ```
+
+### Bước 5: Chạy / đánh giá trên mô phỏng
+
+```bash
+CK=results_mgmq/<thí nghiệm>/MGMQPPO_.../checkpoint_00000N
+
+# AI, max-pressure và fixed-time trên cùng điều kiện
+python scripts/run_inference.py --controller ai,mp,ft --checkpoint $CK --episodes 3
+
+# Đánh giá đầy đủ trên tập test, 3 seed, kèm báo cáo so sánh với fixed-time
+python scripts/run_inference.py --controller ai,mp,ft --checkpoint $CK \
+    --scenario-split test --sumo-seeds 42,43,44 --cycle-grid native --out-prefix eval_results/test
+
+# Xem trên sumo-gui
+python scripts/run_inference.py --controller mp --gui
+```
+
+Chi tiết: [docs/Inference_Controllers.md](docs/Inference_Controllers.md).
 
 ---
 
@@ -430,29 +380,28 @@ python scripts/train.py \
 
 ## Tài liệu
 
-Chi tiết hơn về từng module được trình bày trong thư mục `docs/`:
-
 | Tài liệu | Nội dung |
 |----------|----------|
-| [MGMQ_Algorithm_Documentation.md](docs/MGMQ_Algorithm_Documentation.md) | Chi tiết kiến trúc MGMQ |
-| [Preprocessing_Module_Documentation.md](docs/Preprocessing_Module_Documentation.md) | Module GPI và FRAP |
-| [Training_Testing_Pipeline.md](docs/Training_Testing_Pipeline.md) | Quy trình huấn luyện và testing |
-| [Parameter_Tuning_Guide.md](docs/Parameter_Tuning_Guide.md) | Hướng dẫn tuning hyperparameters |
+| [MGMQ_Algorithm_Documentation.md](docs/MGMQ_Algorithm_Documentation.md) | Kiến trúc MGMQ |
+| [MGMQ_Model.md](docs/MGMQ_Model.md) | Chi tiết mô hình trong `src/models` |
+| [Preprocessing_Module_Documentation.md](docs/Preprocessing_Module_Documentation.md) | GPI và FRAP |
+| [Heterogeneous_Cycles.md](docs/Heterogeneous_Cycles.md), [HUONG_DAN_CHU_KY_KHAC_NHAU.md](docs/HUONG_DAN_CHU_KY_KHAC_NHAU.md) | Chu kỳ khác nhau giữa các nút |
+| [HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md](docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md) | Pipeline kịch bản v2 |
+| [Onboarding_New_Network.md](docs/Onboarding_New_Network.md) | Đưa một mạng lưới mới vào |
+| [Training_Testing_Pipeline.md](docs/Training_Testing_Pipeline.md) | Quy trình huấn luyện và đánh giá |
+| [Inference_Controllers.md](docs/Inference_Controllers.md) | Chạy AI / max-pressure / fixed-time |
+| [Parameter_Tuning_Guide.md](docs/Parameter_Tuning_Guide.md) | Tinh chỉnh tham số |
+| [Model_Bundle_Packaging_Guide.md](docs/Model_Bundle_Packaging_Guide.md) | Đóng gói triển khai (`deploy/`) |
 
 ---
 
 ## Chạy tests
 
 ```bash
-# Chạy tất cả tests
-pytest tests/
-
-# Chạy test cụ thể
-pytest tests/test_env.py -v
-pytest tests/test_preprocessing.py -v
-
-# Chạy với coverage report
-pytest tests/ --cov=src --cov-report=html
+source env.sh
+pytest tests/                          # toàn bộ
+pytest tests/test_controllers.py -v    # một file
+RUN_SLOW=1 pytest tests/test_scenario_pool.py   # gồm cả smoke train (Ray, vài phút)
 ```
 
 ---

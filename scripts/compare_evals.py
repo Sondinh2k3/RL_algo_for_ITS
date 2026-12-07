@@ -1,10 +1,10 @@
 """Compare a policy's per-scenario eval CSV with the fixed-time baseline CSV.
 
-Both CSVs come from the grid mode of ``scripts/eval_mgmq_ppo.py`` and
-``tools/eval_baseline_reward.py`` (same columns). Rows are joined on
+Both CSVs come from the grid mode of ``scripts/run_inference.py`` (one CSV per
+controller, same columns). Rows are joined on
 ``(split, scenario_id, cycles, sumo_seed)``.
 
-Reported per split and per axis (regime_actual, profile, spatial, cycles; v1: level, skew):
+Reported per split and per axis (regime_actual, profile, spatial, cycles):
   * rtw gain            (R_ai − R_ft) / |R_ft|   (higher is better)
   * waiting reduction   (W_ft − W_ai) / W_ft     (mean waiting time of vehicles in the network)
   * travel-time reduction
@@ -146,8 +146,8 @@ def to_markdown(agg: Dict, rows: List[Dict], title: str, worst: int = 5) -> str:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ai", required=True, help="CSV of the policy (eval_mgmq_ppo.py grid mode)")
-    ap.add_argument("--baseline", required=True, help="CSV of fixed-time (eval_baseline_reward.py grid mode)")
+    ap.add_argument("--ai", required=True, help="CSV of the controller to assess (run_inference.py grid mode)")
+    ap.add_argument("--baseline", required=True, help="CSV of the reference controller, usually fixed-time")
     ap.add_argument("--out", default=None, help="Markdown report (default: <ai csv>_vs_ft.md)")
     ap.add_argument("--title", default=None)
     args = ap.parse_args(argv)

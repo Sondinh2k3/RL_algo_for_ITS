@@ -3,7 +3,6 @@
 #
 # Cấu hình v2 (docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md): bộ kịch bản v2 (scenarios_v2/),
 # warm-up ngẫu nhiên, cắt episode khi kẹt chết, khối `sumo:`, công thức PPO R2.
-# Cấu hình R1 (kịch bản v1) được giữ ở src/config/model_config_r1.yml.
 
 # ============================================
 # Network Configuration
@@ -29,7 +28,6 @@ network:
   # Multi-scenario training. Without this block (or with enabled: false / --no-scenarios)
   # every episode uses `route_files` as before.
   # v2 scenario set (any network): python scripts/build_scenarios.py --network <name> --jobs 8
-  # (v1: scripts/generate_scenarios.py, manifest scenarios/manifest.json)
   scenarios:
     enabled: true
     # Compact 8 high-contrast train scenarios (+ full held-out val/test/ood splits).

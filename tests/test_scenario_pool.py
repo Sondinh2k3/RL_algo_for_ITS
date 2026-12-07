@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
@@ -210,6 +211,29 @@ def test_no_scenario_block_keeps_route_file():
     config = {"network": {"name": "leductho", "route_files": ["leductho.rou.xml", "leductho-base.rou.xml"]}}
     assert get_scenario_config(config, ROOT) is None
     assert get_network_config(config, ROOT)["route_file"].endswith("leductho-base.rou.xml")
+
+
+# ---------------------------------------------------------------------------
+# fix_demand_vtypes (SUMO)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.skipif(not SUMO_AVAILABLE, reason="SUMO / leductho network not available")
+def test_fix_demand_vtypes(tmp_path):
+    from scripts.fix_demand_vtypes import fix_demand
+
+    out = tmp_path / "base.rou.xml"
+    rep = fix_demand(str(NET_DIR / "leductho.net.xml"), str(NET_DIR / "leductho.rou.xml"),
+                     str(NET_DIR / "leductho-demo.rou.xml"), str(out), seed=0, verbose=False)
+    text = out.read_text()
+    assert 'type="td_0"' not in text
+    assert "<vType" not in text and "<vTypeDistribution" not in text
+    assert rep["routes_out"] + rep["dropped_by_duarouter"] + rep["dropped_no_vtype"] == rep["trips_in"]
+    root = ET.parse(out).getroot()
+    assert all(v.get("departPos") == "base" for v in root.iter("vehicle"))
+    proc = subprocess.run(["sumo", "-n", str(NET_DIR / "leductho.net.xml"),
+                           "-r", f"{NET_DIR / 'leductho.rou.xml'},{out}", "--end", "5", "--no-step-log"],
+                          capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
 
 
 # ---------------------------------------------------------------------------

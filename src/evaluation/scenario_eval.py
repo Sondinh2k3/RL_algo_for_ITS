@@ -1040,7 +1040,7 @@ def resolve_eval_scenario_cfg(yaml_config: Dict[str, Any], project_root, network
 
 
 def add_scenario_eval_args(parser) -> None:
-    """CLI options shared by eval_mgmq_ppo.py and eval_baseline_reward.py."""
+    """Grid-mode CLI options (scripts/run_inference.py)."""
     g = parser.add_argument_group("scenario grid (multi-scenario evaluation)")
     g.add_argument("--scenario-split", type=str, default=None,
                    help="Split(s) of the scenario manifest (grid mode): val | test | ood | base | all, or a "
