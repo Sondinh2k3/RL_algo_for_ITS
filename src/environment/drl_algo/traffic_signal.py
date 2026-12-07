@@ -435,8 +435,13 @@ class TrafficSignal:
 
         Args:
             action: Either an 8-dim ratio vector or an 8-dim discrete vector
-                    depending on ``self.action_mode``.
+                    depending on ``self.action_mode``, or ``{"green_times": [...]}``
+                    (one duration per actual green phase) from a classical
+                    controller such as max-pressure — independent of ``action_mode``.
         """
+        if isinstance(action, dict) and "green_times" in action:
+            self.set_green_times(action["green_times"])
+            return
         action = np.asarray(action)
 
         if self.action_mode == "discrete_adjustment":
@@ -451,6 +456,26 @@ class TrafficSignal:
             # Persist for observation (green-time ratio features)
             self.current_green_times = list(self.green_times)
 
+        self.data_provider.set_traffic_light_phase(self.id, self.green_times)
+        self.next_action_time = self.data_provider.get_sim_time() + self.delta_time
+        self.update_cycle_vehicle_tracking()
+
+    def set_green_times(self, green_times) -> None:
+        """Apply explicit green durations (actual phase order) for the next cycle.
+
+        The durations are scaled to this cycle's green budget and clipped to
+        [min_green, max_green], so the cycle length C_i is always preserved.
+        """
+        greens = [float(g) for g in green_times]
+        if len(greens) != self.num_green_phases:
+            raise ValueError(
+                f"{self.id}: got {len(greens)} green times for {self.num_green_phases} green phases"
+            )
+        max_g = int(self.max_green) if self.max_green and self.max_green > 0 else None
+        self.green_times = scale_greens_to_total(
+            greens, self.total_green_time, int(self.min_green), max_g
+        )
+        self.current_green_times = list(self.green_times)
         self.data_provider.set_traffic_light_phase(self.id, self.green_times)
         self.next_action_time = self.data_provider.get_sim_time() + self.delta_time
         self.update_cycle_vehicle_tracking()

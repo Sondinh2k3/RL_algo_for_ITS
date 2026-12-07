@@ -14,17 +14,14 @@ This callback logs all metrics to both console and RLlib result dict.
 
 import numpy as np
 import torch
-from typing import Dict, Any, Optional, Union
+from typing import Optional
 from pathlib import Path
 import json
 import time
 
 from ray.rllib.algorithms.callbacks import DefaultCallbacks
-from ray.rllib.env import BaseEnv
 from ray.rllib.evaluation.postprocessing import Postprocessing
-from ray.rllib.policy import Policy
 from ray.rllib.policy.sample_batch import SampleBatch
-from ray.rllib.utils.typing import PolicyID
 
 
 # Metric used to rank iterations (stopper patience, checkpoint retention, best result).
@@ -112,19 +109,6 @@ class DiagnosticCallback(DefaultCallbacks):
         self._val_eval_history = []  # list of per-eval row batches for rolling selection_score
         self._val_eval_count = 0
         self._last_iter_end_time = None
-    
-    def on_episode_step(
-        self,
-        *,
-        worker=None,
-        base_env=None,
-        policies=None,
-        episode=None,
-        env_index=None,
-        **kwargs,
-    ) -> None:
-        """Not needed for raw reward tracking anymore."""
-        pass
     
     def on_episode_end(
         self,
@@ -249,63 +233,6 @@ class DiagnosticCallback(DefaultCallbacks):
         except Exception as e:  # diagnostics must never break sampling
             print(f"CALLBACK ERROR in on_postprocess_trajectory: {e}")
 
-    def on_learn_on_batch(
-        self,
-        *,
-        policy: Policy,
-        train_batch: SampleBatch,
-        result: dict,
-        **kwargs,
-    ) -> None:
-        """
-        Called during policy.learn_on_batch(). 
-        Compute advantage and clip fraction statistics.
-        """
-        # Extract advantages from the training batch
-        if Postprocessing.ADVANTAGES in train_batch:
-            advantages = train_batch[Postprocessing.ADVANTAGES]
-            if isinstance(advantages, torch.Tensor):
-                adv_np = advantages.detach().cpu().numpy()
-            else:
-                adv_np = np.asarray(advantages)
-            
-            # Advantage statistics
-            adv_std = float(np.std(adv_np))
-            adv_max_abs = float(np.max(np.abs(adv_np)))
-            adv_mean = float(np.mean(adv_np))
-            adv_min = float(np.min(adv_np))
-            adv_max = float(np.max(adv_np))
-            
-            # Skewness
-            if adv_std > 1e-8:
-                adv_skew = float(np.mean(((adv_np - adv_mean) / adv_std) ** 3))
-            else:
-                adv_skew = 0.0
-            
-            result["diag/adv_std"] = adv_std
-            result["diag/adv_max_abs"] = adv_max_abs
-            result["diag/adv_mean"] = adv_mean
-            result["diag/adv_min"] = adv_min
-            result["diag/adv_max"] = adv_max
-            result["diag/adv_skew"] = adv_skew
-            
-        # Compute clip fraction from action probabilities
-        if (SampleBatch.ACTION_LOGP in train_batch and 
-            "action_logp" in train_batch and
-            SampleBatch.ACTION_DIST_INPUTS in train_batch):
-            try:
-                old_logp = train_batch[SampleBatch.ACTION_LOGP]
-                if isinstance(old_logp, torch.Tensor):
-                    old_logp = old_logp.detach()
-                    
-                # Get current log probs from policy
-                with torch.no_grad():
-                    # The train_batch should have both old and new action logps
-                    # after the policy loss computation
-                    pass  # Will be computed in on_train_result
-            except Exception:
-                pass
-    
     def on_train_result(
         self,
         *,
@@ -1019,15 +946,3 @@ class DiagnosticCallback(DefaultCallbacks):
                 json.dump(clean_history, f, indent=2)
         except Exception as e:
             print(f"⚠ Failed to save diagnostics: {e}")
-    
-    def get_summary(self) -> dict:
-        """Get a summary of all trigger assessments across all iterations."""
-        if not self._history:
-            return {"status": "no data"}
-        
-        last = self._history[-1]
-        return {
-            "iterations": len(self._history),
-            "last_metrics": last,
-            "triggers": self._assess_triggers(last),
-        }

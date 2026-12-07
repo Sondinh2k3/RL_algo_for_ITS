@@ -1,0 +1,87 @@
+# Default scenario specification (scenario pipeline v2).
+#
+#   python scripts/build_scenarios.py --network <net>
+#
+# network/<net>/scenario_spec.yml (optional) contains ONLY overrides; it is deep-merged
+# into this file (dicts merge key by key, lists and scalars replace).
+# Every load level is expressed as rho = D / D_cap, where D_cap is the calibrated
+# capacity of the network under fixed-time control at the native cycles (stage
+# `calibrate`), so the same spec gives equivalent situations on every network.
+# See HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md.
+
+root_seed: 20261201           # every scenario_seed is derived from it + split + index
+horizon_s: 3600               # time controlled by the agent (environment.num_seconds)
+warmup_max_s: 900             # routes cover horizon_s + warmup_max_s (training warm-up up to 900 s)
+warmup_eval_s: 300            # fixed warm-up of validation / eval / baseline (environment.warmup.eval_s)
+time_slice_s: 300             # demand profile resolution
+
+# Demand inputs (paths relative to network/<net>/)
+base_file: null               # real demand (routes or trips), e.g. leductho-base.rou.xml → real_base + base_ratio
+vtype_file: null              # vType definitions; null → <net>.rou.xml
+vehicle_distribution: null    # id of the vTypeDistribution giving the mix; null → the first one in vtype_file
+vehicle_mix: null             # used only when vtype_file has no vTypeDistribution: {vtype_id: share}
+exclude_vclass: []            # e.g. [bicycle]
+uturn_radius_m: 60            # a destination whose boundary node is this close to the origin's is a U-turn
+model_config: null            # YAML with reward / environment / sumo settings; null → src/config/model_config.yml
+
+calibration:
+  capacity_per_lane_vph: 300  # D0 = Σ(source lanes) × capacity_per_lane_vph × initial_fraction
+  initial_fraction: 0.5
+  insertion_min: 0.97         # sustainable: insertion_ratio ≥ insertion_min ...
+  slope_tol: 0.02             # ... and slope(vehicles in network, last slope_window_s) ≤ slope_tol × mean vehicles per minute
+  slope_window_s: 1800
+  seeds: [0, 1]               # each condition is the mean over these seeds (demand draw and SUMO seed)
+  max_doublings: 8
+  bisect_rounds: 6            # precision of the search: interval / 2^bisect_rounds
+  curve_rho: [0.3, 0.5, 0.55, 0.85, 1.0]   # extra points of the delay curve (regime thresholds)
+
+regimes:                      # rho = D / D_cap
+  free:     {rho: [0.30, 0.55]}
+  moderate: {rho: [0.55, 0.85]}
+  heavy:    {rho: [0.85, 1.05]}
+  oversat:  {rho: [1.05, 1.35]}
+
+profiles:                     # per-slice factors over horizon_s + warmup_max_s, normalised to mean 1
+  flat:        {weight: 1}
+  am_peak:     {weight: 1}    # peak at ~1/3 of the time
+  pm_peak:     {weight: 1}    # peak at ~2/3 of the time
+  double_peak: {weight: 1}
+  ramp_up:     {weight: 1}
+  recovery:    {weight: 1}    # first half ~1.4, second half ~0.6: learn to clear queues
+  shock:       {weight: 1, spike: [1.6, 2.2], spike_len_slices: [1, 3]}
+profile_amplitude: [0.7, 1.3] # amplitude drawn in this range × the nominal amplitude
+profile_shift_slices: 1       # peak position shifted by an integer in [-1, 1] slices
+
+spatial:                      # source weights
+  balanced:    {weight: 2}                          # ∝ lanes
+  axis_major:  {weight: 1, share: [0.60, 0.80]}     # share of the sources on the major axis
+  axis_minor:  {weight: 1, share: [0.60, 0.80]}     # share of the sources on the minor axis
+  hotspot:     {weight: 1, boost: [1.5, 2.5]}       # × weight of the sources leading to one random signal
+  random_od:   {weight: 1, dirichlet_alpha: 2.0}    # lanes × Dirichlet
+
+destinations:
+  dirichlet_alpha: 3.0        # destination weights ~ lanes × Dirichlet → varied turning ratios
+  forbid_u_turn: true
+
+splits:
+  train: {n: 160, regime_weights: {free: 0.15, moderate: 0.30, heavy: 0.35, oversat: 0.20}}
+  val:   {n: 24, stratify: regime, seeds_per_scenario: 2}
+  test:  {n: 48, stratify: regime}
+  ood:                        # outside the training distribution
+    n: 16
+    regimes: {extreme: {rho: [1.35, 1.6]}, free_low: {rho: [0.15, 0.30]}}
+    spatial_extra: {axis_major_extreme: {kind: axis_major, weight: 1, share: [0.85, 0.95]}}
+    profiles_extra: {double_shock: {weight: 1, spike: [1.6, 2.2], spike_len_slices: [1, 2]}}
+  include_base: {val: true, test: true, train_prob: 0.1}   # only when base_file is set
+
+validation:
+  sumo_seeds: [42, 43]        # fixed-time runs; the first labels the scenario, val uses the first
+                              # splits.val.seeds_per_scenario of them (ft reward per seed)
+  free_moderate_rho: 0.55     # delay thresholds: fixed-time delay of the calibration curve at these rho
+  moderate_heavy_rho: 0.85
+  insertion_ok: 0.97          # free / moderate need insertion ≥ this and no queue growth at the end
+  insertion_heavy: 0.85       # heavy: [insertion_heavy, insertion_ok); below → oversat
+  broken_insertion: 0.5       # status broken below this
+  gridlock_no_arrival_s: 600  # status broken (deadlock): no arrival for this long ...
+  gridlock_min_vehicles: 50   # ... while more vehicles than this are in the network
+  refill_rounds: 3            # extra generation rounds when a split misses its regime quota

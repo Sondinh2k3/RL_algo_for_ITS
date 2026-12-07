@@ -53,21 +53,6 @@ def load_model_config(config_path: Optional[str] = None) -> Dict[str, Any]:
     return load_yaml_config(str(config_path))
 
 
-def load_simulation_config(config_path: Optional[str] = None) -> Dict[str, Any]:
-    """
-    Load simulation configuration from simulation.yml.
-    
-    Args:
-        config_path: Optional custom path. Default: src/config/simulation.yml
-        
-    Returns:
-        Simulation configuration dictionary
-    """
-    if config_path is None:
-        config_path = get_config_dir() / "simulation.yml"
-    return load_yaml_config(str(config_path))
-
-
 def get_mgmq_config(config: Dict[str, Any]) -> Dict[str, Any]:
     """
     Extract MGMQ model configuration from loaded config.
@@ -447,11 +432,6 @@ def build_sumo_args(sumo_cfg: Optional[Dict[str, Any]], detector_file: Optional[
     if detector_file and Path(detector_file).exists():
         s = f"-a {detector_file} {s}"
     return s
-
-
-def build_additional_sumo_cmd(detector_file: Optional[str], sumo_cfg: Optional[Dict[str, Any]] = None) -> str:
-    """``additional_sumo_cmd`` used by training (detector file first when it exists)."""
-    return build_sumo_args(sumo_cfg, detector_file)
 
 
 # ============================================================================

@@ -1,0 +1,63 @@
+# Scenario specification for multi-scenario (domain-randomised) training.
+# Used by: python scripts/generate_scenarios.py --network leductho
+# See HUONG_DAN_DA_KICH_BAN.md §4.
+
+base_demand:
+  source: leductho-base.rou.xml   # base flow (veh/h) and vType mix are measured from this file
+  vtype_file: leductho.rou.xml    # vType definitions (loaded before every scenario file)
+  # veh_per_hour: 4700            # or set the base flow directly
+
+vehicle_mix: from_base            # from_base | {car: 0.33, motorbike: 0.45, bus: 0.11, truck: 0.11}
+exclude_vclass: []                # e.g. [bicycle]
+
+time_slice_s: 300                 # 12 slices of 5 min in 3600 s
+duration_s: 3600
+
+root_seed: 20261130               # single root seed; each file's seed is derived from it + scenario id
+
+# Sources/destinations are the edges entering/leaving the network at its boundary.
+# Their direction (N/S/E/W) is the bearing of the boundary node from the centroid
+# of the signalised intersections. Manual override (edge ids):
+# sources: {N: [...], S: [...], E: [...], W: [...]}
+# destinations: {N: [...], ...}
+uturn_radius_m: 60                # destinations whose boundary node is this close to the
+                                  # origin's boundary node count as a U-turn and are excluded
+
+# Each axis maps a name to its parameters. Scenario = combination of the axes.
+# Calibrated 2026-11-30 (--calibrate, flat/bal, fixed-time): L_max = 1.0
+# (1.2 → insertion_ratio 0.895). Train levels stay <= L_max; higher loads are OOD only.
+levels:   {L055: 0.55, L070: 0.70, L085: 0.85, L100: 1.0}
+profiles:                         # per-slice factors, normalised to mean 1
+  flat:  [1,1,1,1,1,1,1,1,1,1,1,1]
+  peak:  [0.6,0.7,0.9,1.1,1.3,1.4,1.4,1.3,1.1,0.9,0.7,0.6]
+  ramp:  [0.6,0.7,0.8,0.9,1.0,1.0,1.1,1.1,1.2,1.2,1.2,1.2]
+  shock: {base: 0.85, spike: 1.8, spike_slices: 2}   # spike position drawn per scenario
+skews:                            # share of the demand entering from each axis
+  bal:  {mode: by_lanes}
+  ew70: {EW: 0.70, NS: 0.30}
+  ns70: {EW: 0.30, NS: 0.70}
+
+splits:
+  train: {seeds: [0, 1], combos: all}            # 4×4×3 = 48 combos × 2 seeds = 96 files
+  val:   {seeds: [100], combos: sample, n: 12}   # 12 random combos, unseen seed
+  test:  {seeds: [200], combos: all}             # 48 files, unseen seed
+  ood:                                           # combos OUTSIDE the training range
+    seeds: [300]
+    extra_levels: {L120: 1.2, L140: 1.4}   # above L_max (flagged overload when they fail)
+    extra_skews:  {ew90: {EW: 0.9, NS: 0.1}, ns90: {EW: 0.1, NS: 0.9}}
+    combos: sample
+    n: 12
+  include_base_in: [val, test]                   # add the original demand (real_base) to val and test
+
+calibration:
+  levels: [0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8]
+  profile: flat
+  skew: bal
+  seed: 0
+
+validation:                       # acceptance criteria per file (fixed-time run, native cycles)
+  sumo_seed: 42                   # SUMO seed of the validation / ft-reward run (also used by val eval)
+  min_insertion_ratio: 0.95       # inserted / loaded
+  max_jam_teleports: 20
+  max_not_allowed_warnings: 0
+  allow_overload_in: [ood]        # these splits may exceed the load limits (flagged overload: true)

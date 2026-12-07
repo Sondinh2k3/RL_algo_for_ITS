@@ -1,0 +1,263 @@
+# Configuration of run R1 (multi-scenario v1, HUONG_DAN_DA_KICH_BAN.md), kept to reproduce it:
+#   python scripts/train_mgmq_ppo.py --config src/config/model_config_r1.yml
+# model_config.yml is the v2 configuration (HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md).
+
+# MGMQ Model Configuration
+# Các tham số mô hình MGMQ cho training và evaluation
+
+# ============================================
+# Network Configuration
+# ============================================
+network:
+  # Name of the traffic network (used as folder name under network/)
+  name: leductho
+
+  # Base path for network files (relative to project root)
+  # If not specified, defaults to: network/{network_name}/
+  base_path: null
+
+  # Network files (relative to base_path if base_path is set, or absolute paths)
+  net_file: leductho.net.xml
+
+  # Route files - can be a single file or comma-separated list
+  # Order matters: type definitions should come before trip definitions
+  route_files:
+    - leductho.rou.xml # Vehicle type definitions
+    - leductho-base.rou.xml # Base demand: OD/depart of leductho-demo.rou.xml, concrete vTypes, routed per vClass
+    # - leductho-demo.rou.xml # Original demand (type="td_0"), kept for comparison
+
+  # Multi-scenario training (HUONG_DAN_DA_KICH_BAN.md). Without this block (or with
+  # enabled: false / --no-scenarios) every episode uses `route_files` as before.
+  # Scenario files + manifest: python scripts/generate_scenarios.py --network leductho
+  scenarios:
+    enabled: true
+    manifest: scenarios/manifest.json   # relative to network/<name>/
+    vtype_files: [leductho.rou.xml]     # always loaded before the scenario file
+    train_split: train
+    val_split: val
+    sampling: uniform                   # uniform | by_family | round_robin
+    family_weights: {}                  # by_family only, fnmatch on "level|profile|skew", e.g. {"L100|*|*": 1.5}
+    include_base_prob: 0.1              # probability that a training episode uses the base demand
+    sumo_seed_mode: per_episode         # per_episode (reproducible per episode) | fixed | random
+    val_every: 10                       # deterministic validation every N iterations (0 = off)
+    val_workers: null                   # env-runners used for validation (null = all)
+    group_key: none                     # none | level: group reward/advantage normalisation by demand level
+                                        # (needs ppo.group_reward_norm / ppo.group_adv_norm: true)
+
+  # Detector configuration file (for E2 detector-based rewards)
+  detector_file: detector.add.xml
+
+  # Intersection preprocessing config (for phase standardization)
+  intersection_config: intersection_config.json
+
+# ============================================
+# MGMQ Architecture Parameters
+# ============================================
+mgmq:
+  # GAT (Graph Attention Network) parameters
+  gat:
+    hidden_dim: 32 # GAT hidden dimension
+    output_dim: 32 # GAT output dimension per head
+    num_heads: 4 # Number of GAT attention heads
+
+  # GraphSAGE parameters
+  graphsage:
+    hidden_dim: 64 # GraphSAGE hidden dimension
+
+  # Bi-GRU parameters
+  gru:
+    hidden_dim: 64 # Bi-GRU hidden dimension
+
+  # Policy and Value network parameters
+  policy:
+    hidden_dims: [128, 64] # Policy network hidden dimensions
+
+  value:
+    hidden_dims: [256, 128, 64] # Value network hidden dimensions (wider to handle 1600-dim input)
+
+  # Regularization
+  dropout: 0.1 # Reduced from 0.3 - excessive dropout hurts RL training
+
+  # Temporal observation
+  history_length: 1 # Observation history length (window size)
+
+  # Local GNN settings
+  local_gnn:
+    enabled: true # Use LocalMGMQTorchModel
+    max_neighbors: 4 # Maximum neighbors (K) for local GNN
+    obs_dim: 56 # 4 lane features * 12 detectors + 8 green-time ratios
+
+# ============================================
+# PPO Training Parameters (network-agnostic)
+# ============================================
+# These values are scale-invariant once advantages are normalized per minibatch
+# and rewards are normalized + frozen after warmup (see `environment.reward_norm`).
+# You should not need to retune them when switching networks.
+ppo:
+  learning_rate: 3.0e-4
+  gamma: 0.99
+  lambda_: 0.95
+  clip_param: 0.2
+  entropy_coeff: 0.02
+  kl_target: 0.01
+  kl_coeff_floor: 0.1
+  # Symmetric value clipping (Δvalue), like the OpenAI PPO baseline.
+  # Independent of reward scale: applied to (V - V_old), not to MSE.
+  vf_clip_param: 0.2
+  vf_loss_coeff: 0.5
+  num_sgd_iter: 6
+  grad_clip: 1.0
+
+  # Heterogeneous cycles (see docs/Heterogeneous_Cycles.md)
+  smdp_discount: true          # γ_i = γ^(C_i / C_ref)
+  smdp_scale_lambda: false     # nếu true: λ_i = λ^(C_i / C_ref)
+  time_weighted_loss: true     # trọng số mẫu w = C_i / C_ref (chuẩn hóa mean = 1 trong minibatch)
+  group_adv_norm: false        # P2: chuẩn hóa advantage theo nhóm chu kỳ
+  group_reward_norm: false     # P2: chuẩn hóa reward theo nhóm chu kỳ
+  cycle_group_edges: [80, 115] # nhóm 0: C < 80; nhóm 1: 80 ≤ C < 115; nhóm 2: C ≥ 115
+
+# ============================================
+# Batch / Iteration Scaling
+# ============================================
+# Batch size, minibatch size and num_iterations are derived from these
+# scale-free knobs; they auto-adjust to N_agents and episode length.
+#
+#   episodes_per_iter = target_episodes_per_iter (if N_agents <= 3) else 2
+#   train_batch_size = N_agents · T_episode · episodes_per_iter
+#   minibatch_size   = train_batch_size // minibatch_per_iter
+#   num_iterations   = ceil(target_agent_steps / train_batch_size)
+#
+# Set `target_episodes_per_iter` higher for less-noisy gradient estimates
+# on very small networks; larger networks use a fixed value of 2.
+# and `target_agent_steps` to control the total environment-interaction budget.
+scaling:
+  target_episodes_per_iter: 8
+  # target_episodes_per_iter: 24  # Dùng cho mạng có 1 hoặc 2 nút
+  minibatch_per_iter: 4
+  target_agent_steps: 5000000
+
+# ============================================
+# Training Settings
+# ============================================
+# Leave `num_iterations: auto` to derive from `scaling.target_agent_steps`,
+# or override with a fixed integer. Same for `num_workers: auto` (uses
+# os.cpu_count() - 2, capped at 8).
+training:
+  num_iterations: auto
+  num_workers: auto
+  num_envs_per_worker: 1
+  checkpoint_interval: 5
+  patience: 500
+  seed: 42
+  use_gpu: false
+  output_dir: "./results_mgmq"
+  num_to_keep: null # Checkpoints kept by Tune (null = keep all)
+
+# ============================================
+# Reward Configuration
+# ============================================
+reward:
+  # Available reward functions:
+  # - diff-waiting-time: Difference in waiting time
+  # - queue: Queue length based reward
+  # - average-speed: Average speed based reward
+  # - pressure: Traffic pressure reward
+  # - halt-veh-by-detectors: Halted vehicles by detector
+  # - diff-departed-veh: Difference in departed vehicles
+  # - teleport-penalty: Penalty for teleported vehicles (severe congestion indicator)
+  functions:
+    - queue
+    - throughput
+    # - diff-waiting-time
+    # - halt-veh-by-detectors
+    # - average-speed
+    # - teleport-penalty   # Uncomment to penalize teleportation (requires time_to_teleport > 0)
+  weights: [0.7, 0.3]  # queue:throughput ratio
+
+# ============================================
+# Environment Configuration
+# ============================================
+environment:
+  num_seconds: 3600
+  max_green: 90
+  min_green: 15
+  cycle_time: 150              # LEGACY. Dùng khi không có khối `cycle` bên dưới.
+  yellow_time: 3
+  time_to_teleport: 500
+  use_phase_standardizer: true
+  action_mode: discrete_adjustment  # "ratio", "cycle_level_continuous", or "discrete_adjustment"
+  green_time_step: 5
+
+  # Reward normalization — SB3-style scale-only return-based RMS.
+  # The env divides each reward by sqrt(var(R)) where R is a per-agent
+  # discounted-return accumulator using `ppo.gamma`. This is the standard
+  # network-agnostic normalization: no warmup, no freeze, no mean shift.
+  # `clip` bounds normalized rewards (in std units).
+  reward_norm:
+    enabled: true
+    clip: 10.0
+
+  # ------------------------------------------------------------------
+  # Per-intersection cycle lengths
+  # ------------------------------------------------------------------
+  cycle:
+    # fixed  : mọi nút dùng `default` (giống hành vi cũ)
+    # native : mỗi nút dùng tổng duration của tlLogic gốc trong .net.xml
+    # per_ts : lấy từ `per_ts`, nút không có trong danh sách dùng `default`
+    # random : bốc ngẫu nhiên mỗi episode (dùng khi TRAIN)
+    mode: native   # random | fixed | native | per_ts
+    default: 120
+    reference: 142             # C_ref, dùng cho discount SMDP và trọng số loss
+    per_ts: {}                 # ví dụ {"A0": 90, "A1": 120}
+    random:
+      choices: [60, 75, 90, 100, 105, 120, 135, 145, 150]  # hoặc dùng min/max/step
+      min: null
+      max: null
+      step: 5
+      homogeneous_prob: 0.2    # xác suất một episode cho MỌI nút cùng một chu kỳ
+      native_prob: 0.1         # xác suất một episode dùng chu kỳ gốc cho mọi nút
+      length_weighted: false   # true: P(C) ∝ C (cách thay thế cho time_weighted_loss, không bật cả hai)
+    max_retention_s: 400       # độ dài bộ đệm mẫu detector (phải ≥ chu kỳ lớn nhất)
+
+  # Ràng buộc riêng từng nút (tùy chọn). Nút không khai báo dùng min_green/max_green chung.
+  per_ts_constraints: {}       # ví dụ {"A0": {"min_green": 10, "max_green": 80}}
+
+  # Hằng số TOÀN CỤC để chuẩn hóa feature tỷ lệ xanh: ratio = green / green_time_norm.
+  # Mặc định bằng max_green để tương thích checkpoint cũ (đang train với max_green = 90).
+  green_time_norm: 90
+
+  aggregation:
+    sampling_interval_s: 10    # lấy mẫu detector mỗi 10s
+
+  # true: tái tạo CHÍNH XÁC hành vi cũ (trung bình 5 mẫu cuối, feature lân cận lấy từ
+  # lần quyết định trước của nút lân cận, thứ tự hướng lân cận cũ). Dùng để eval checkpoint cũ.
+  compat_legacy: false
+
+  init_green: equal            # equal | native_scaled
+
+  # Baseline fixed-time (fixed_ts=True): native | scaled_native.
+  # null → scaled_native (hoặc native khi compat_legacy=true).
+  fixed_plan: null
+  # ------------------------------------------------------------------
+  # Action modes reference
+  # ------------------------------------------------------------------
+  # ratio
+  #   Continuous simplex via Gaussian + softmax (MaskedSoftmax). The agent
+  #   outputs mean+log_std per phase; softmax projects to the simplex.
+  #   Phase masking zeros out invalid phases before softmax.
+  #
+  # cycle_level_continuous
+  #   Continuous simplex via Dirichlet (MaskedDirichlet). The agent outputs
+  #   concentration parameters (one per standard phase). Samples live on the
+  #   8-simplex by construction, so no softmax is required. Typically gives
+  #   a lower-variance policy gradient than `ratio`. Invalid phases get a
+  #   tiny concentration so their sampled mass is ~0.
+  #
+  # discrete_adjustment
+  #   7 actions per phase: {-15, -10, -5, 0, +5, +10, +15} seconds.
+  #   Uses MaskedMultiCategorical. Invalid phases are forced to "keep".
+  # ------------------------------------------------------------------
+  # The `ratio` and `cycle_level_continuous` modes share the same env-side
+  # translator (_get_green_time_from_ratio), so you can switch between them
+  # without retraining the environment — only the policy head / distribution
+  # changes.

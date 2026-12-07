@@ -1,0 +1,5 @@
+# Overrides of src/config/scenario_spec_default.yml for leductho (scenario pipeline v2).
+# Only what differs from the default: the real demand, used for real_base (val / test)
+# and base_ratio = D_base / D_cap. Everything else is derived from the network.
+#   python scripts/build_scenarios.py --network leductho --jobs 8
+base_file: leductho-base.rou.xml

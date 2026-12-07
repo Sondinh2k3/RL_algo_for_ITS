@@ -1,6 +1,5 @@
 """Environment for Traffic Signal Control using SimulatorAPI."""
 
-import os
 import sys
 import json
 from pathlib import Path
@@ -11,7 +10,6 @@ import numpy as np
 import pandas as pd
 
 from .observations import DefaultObservationFunction, ObservationFunction
-from .traffic_signal import TrafficSignal
 
 
 # Add parent directories to path for imports
@@ -19,9 +17,8 @@ _src_path = Path(__file__).parent.parent.parent
 if str(_src_path) not in sys.path:
     sys.path.insert(0, str(_src_path))
 
-from sim.simulator_api import SimulatorAPI
 from sim.Sumo_sim import SumoSimulator
-from preprocessing.observation_normalizer import RunningMeanStd, ReturnNormalizer
+from preprocessing.observation_normalizer import ReturnNormalizer
 
 
 def cycle_group(cycle: float, edges: List[float]) -> int:
@@ -127,6 +124,12 @@ class SumoEnvironment(gym.Env):
         cycle_reference: Optional[float] = None,  # C_ref for reward_norm_smdp (default: cycle_config.reference)
         group_reward_norm: bool = False,  # Separate return RMS per cycle group
         cycle_group_edges: Optional[List[float]] = None,  # Cycle-group bucket edges
+        scenario_pool: Optional[List[dict]] = None,  # Multi-scenario demand pool (None → route_file)
+        scenario_cfg: Optional[dict] = None,  # sampling / include_base_prob / sumo_seed_mode / vtype_files ...
+        vtype_files: Optional[List[str]] = None,  # vType files loaded before each scenario (default: scenario_cfg)
+        warmup: Optional[dict] = None,  # v2: {enabled, train_s: [lo, hi], eval_s} (native programs before t_w)
+        warmup_mode: str = "train",  # "train" (t_w ~ U(train_s)) | "eval" (t_w = eval_s)
+        gridlock_truncate: Optional[dict] = None,  # v2: {enabled, no_arrival_s, min_vehicles}
     ) -> None:
         """Initialize the environment."""
         assert render_mode is None or render_mode in self.metadata["render_modes"], "Invalid render mode."
@@ -229,7 +232,18 @@ class SumoEnvironment(gym.Env):
             fixed_plan=fixed_plan,
             # Distinct but reproducible cycle draws per (seed, worker, vector env).
             cycle_seed=(self._cycle_seed_base, self.worker_index, self.vector_index),
+            # Scenario draws use their own RNG stream (seed, worker, vector, "scenario").
+            scenario_pool=scenario_pool,
+            scenario_cfg=scenario_cfg,
+            vtype_files=vtype_files,
+            scenario_seed=(self._cycle_seed_base, self.worker_index, self.vector_index),
+            worker_index=self.worker_index,
+            vector_index=self.vector_index,
+            warmup_cfg=warmup,
+            warmup_mode=warmup_mode,
+            gridlock_cfg=gridlock_truncate,
         )
+        self.scenario_group_key = str((scenario_cfg or {}).get("group_key", "none")) if scenario_pool else "none"
         
         # Initialize simulator and get initial state
         initial_state = self.simulator.initialize()
@@ -325,9 +339,13 @@ class SumoEnvironment(gym.Env):
         if seed is not None:
             self.sumo_seed = seed
             self.simulator.cycle_scheduler.reseed((int(seed), self.worker_index, self.vector_index))
-            
-        # Reset simulation and get initial observations
-        observations = self.simulator.reset(seed=seed)
+            if self.simulator.scenario_sampler is not None:
+                self.simulator.scenario_sampler.reseed((int(seed), self.worker_index, self.vector_index))
+            self.simulator.warmup_sampler.reseed((int(seed), self.worker_index, self.vector_index))
+
+        # Reset simulation and get initial observations.
+        # options={"scenario_id": ...} forces a scenario of the pool (eval).
+        observations = self.simulator.reset(seed=seed, options=kwargs.get("options"))
         self.observations = observations
         
         # Reset metrics
@@ -397,7 +415,11 @@ class SumoEnvironment(gym.Env):
                     for ts in rewards
                 }
             if self.group_reward_norm:
-                groups = {ts: cycle_group(cycles.get(ts, self.cycle_reference), self.cycle_group_edges) for ts in rewards}
+                if self.scenario_group_key in ("level", "regime"):
+                    g = self.simulator.get_scenario_group()
+                    groups = {ts: g for ts in rewards}
+                else:
+                    groups = {ts: cycle_group(cycles.get(ts, self.cycle_reference), self.cycle_group_edges) for ts in rewards}
             rewards = self.reward_normalizer.normalize(rewards, dones=dones, gammas=gammas, groups=groups)
         
         # Update internal state
@@ -427,7 +449,9 @@ class SumoEnvironment(gym.Env):
         )
         
         # Episode ends when sim_step >= max_steps
-        terminated = False  # no terminal states in this environment - env just end when timeout or end of vehicles
+        # No terminal state: the episode ends by time limit or by gridlock truncation,
+        # both are truncations (the value is bootstrapped).
+        terminated = False
         truncated = dones["__all__"]
 
         if self.single_agent:
@@ -438,6 +462,23 @@ class SumoEnvironment(gym.Env):
     def get_cycle_times(self) -> dict:
         """Cycle length C_i (s) of every intersection for the current episode."""
         return self.simulator.get_cycle_times()
+
+    @property
+    def gridlock_truncated(self) -> bool:
+        """True when the current episode was cut short by ``gridlock_truncate``."""
+        return bool(getattr(self.simulator, "gridlock_truncated", False))
+
+    @property
+    def warmup_s(self) -> int:
+        """Warm-up length t_w (s) of the current episode."""
+        return int(getattr(self.simulator, "current_warmup", 0) or 0)
+
+    def get_current_scenario(self) -> Optional[dict]:
+        """Demand scenario of the current episode: ``{id, family, files, meta, sumo_seed, index}``.
+
+        ``None`` when the environment runs a single ``route_file``.
+        """
+        return self.simulator.get_current_scenario()
 
     def _compute_info(self):
         """Compute additional information about the environment state."""

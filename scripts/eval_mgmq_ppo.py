@@ -11,12 +11,11 @@ Author: Son Dinh
 Date: 2025
 """
 
-import os
 import sys
 import json
 import argparse
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 import numpy as np
 import torch
@@ -46,7 +45,11 @@ from src.config import (
     is_local_gnn_enabled,
     load_training_config,
     build_cycle_override,
+    build_sumo_args,
+    get_sumo_config,
+    get_warmup_config,
 )
+from src.evaluation.scenario_eval import add_scenario_eval_args, grid_mode_requested, run_grid_and_save
 
 
 # Register custom models (same as training) — all three must be registered
@@ -84,6 +87,7 @@ def evaluate_mgmq(
     cycle_mode: Optional[str] = None,
     cycle_default: Optional[int] = None,
     cycle_per_ts: Optional[str] = None,
+    grid_args=None,
 ):
     """
     Evaluate a trained MGMQ-PPO model.
@@ -180,6 +184,14 @@ def evaluate_mgmq(
         
         # Get traffic signal IDs
         ts_ids = get_network_ts_ids(network_name)
+
+        # v2: SUMO options, evaluation warm-up and no gridlock truncation (same as the baseline).
+        yaml_sumo_cfg = get_sumo_config(yaml_config)
+        eval_episode_cfg = {
+            "warmup": get_warmup_config(yaml_config),
+            "warmup_mode": "eval",
+            "gridlock_truncate": {"enabled": False},
+        }
         
         # Build environment config - use training config if available
         if training_config and "env_config" in training_config:
@@ -205,17 +217,10 @@ def evaluate_mgmq(
             
             # Build additional SUMO command with detector file
             # Match training config (0.5s) and apply strict network settings
-            additional_sumo_cmd = (
-                "--step-length 1 "
-                "--lateral-resolution 0.5 "
-                "--ignore-route-errors "
-                "--tls.actuated.jam-threshold 30 "
-                "--no-internal-links true "
-                "--device.rerouting.adaptation-steps 18 "
-                "--device.rerouting.adaptation-interval 10"
-            )
-            if detector_file and Path(detector_file).exists():
-                additional_sumo_cmd = f"-a {detector_file} {additional_sumo_cmd}"
+            # SUMO options from the YAML `sumo:` block (same builder as training / baseline).
+            # Evaluation always uses the CURRENT YAML settings so AI and fixed-time rows
+            # are comparable (an R1 checkpoint is re-evaluated under the new settings).
+            additional_sumo_cmd = build_sumo_args(yaml_sumo_cfg, detector_file)
 
             env_config = {
                 "net_file": net_file,  # FROM YAML CONFIG
@@ -230,7 +235,7 @@ def evaluate_mgmq(
                 "yellow_time": int(stored_env_config.get("yellow_time", 3)),
                 # Force enable teleport for evaluation to prevent permanent deadlocks
                 # Training might use -1 (disabled) to punish agents, but eval needs to keep moving
-                "time_to_teleport": yaml_env_cfg.get("time_to_teleport", 500),
+                "time_to_teleport": yaml_sumo_cfg["time_to_teleport"],
                 "single_agent": False,
                 "window_size": int(stored_env_config.get("window_size", 1)),
                 "preprocessing_config": preprocessing_config, # FROM YAML CONFIG
@@ -257,6 +262,7 @@ def evaluate_mgmq(
                 "init_green": stored_env_config.get("init_green", "equal"),
                 "reward_norm_smdp": stored_env_config.get("reward_norm_smdp", False),
                 "cycle_reference": stored_env_config.get("cycle_reference", None),
+                **eval_episode_cfg,
             }
             print("\n✓ Using environment config from training:")
             print(f"  num_seconds: {env_config['num_seconds']}")
@@ -270,17 +276,10 @@ def evaluate_mgmq(
         else:
             # Build additional SUMO command with detector file
             # Match training config (0.5s) and apply strict network settings
-            additional_sumo_cmd = (
-                "--step-length 1 "
-                "--lateral-resolution 0.5 "
-                "--ignore-route-errors "
-                "--tls.actuated.jam-threshold 30 "
-                "--no-internal-links true "
-                "--device.rerouting.adaptation-steps 18 "
-                "--device.rerouting.adaptation-interval 10"
-            )
-            if detector_file and Path(detector_file).exists():
-                additional_sumo_cmd = f"-a {detector_file} {additional_sumo_cmd}"
+            # SUMO options from the YAML `sumo:` block (same builder as training / baseline).
+            # Evaluation always uses the CURRENT YAML settings so AI and fixed-time rows
+            # are comparable (an R1 checkpoint is re-evaluated under the new settings).
+            additional_sumo_cmd = build_sumo_args(yaml_sumo_cfg, detector_file)
             
             # Use default config from YAML
             env_config = {
@@ -294,7 +293,7 @@ def evaluate_mgmq(
                 "min_green": yaml_env_cfg["min_green"],
                 "cycle_time": yaml_env_cfg["cycle_time"],
                 "yellow_time": yaml_env_cfg["yellow_time"],
-                "time_to_teleport": yaml_env_cfg.get("time_to_teleport", 500),
+                "time_to_teleport": yaml_sumo_cfg["time_to_teleport"],
                 "single_agent": False,
                 "window_size": yaml_mgmq_cfg.get("window_size", 1),
                 "preprocessing_config": preprocessing_config,
@@ -318,6 +317,7 @@ def evaluate_mgmq(
                 "aggregation": yaml_env_cfg["aggregation"],
                 "compat_legacy": yaml_env_cfg["compat_legacy"],
                 "init_green": yaml_env_cfg["init_green"],
+                **eval_episode_cfg,
             }
             print("\n✓ Using environment config from YAML defaults")
 
@@ -413,6 +413,18 @@ def evaluate_mgmq(
             algo.restore(checkpoint_path)
             
         print("✓ Model loaded successfully\n")
+
+        # Multi-scenario grid: scenario × cycle set × SUMO seed → CSV + summary JSON.
+        if grid_args is not None and grid_mode_requested(grid_args):
+            def act_fn_factory():
+                return lambda obs: {
+                    a: algo.compute_single_action(o, policy_id="default_policy", explore=False)
+                    for a, o in obs.items()
+                }
+            ckpt = Path(checkpoint_path)
+            tag = f"{ckpt.parent.parent.name}_{ckpt.name}_{grid_args.scenario_split or 'ids'}"
+            return run_grid_and_save(grid_args, yaml_config, project_root, network_name, env_config,
+                                     act_fn_factory, "ai", tag, ts_ids)
         
         # Create evaluation environment
         env = SumoMultiAgentEnv(**env_config)
@@ -644,6 +656,7 @@ if __name__ == "__main__":
                         help="Default cycle length (s) for --cycle-mode fixed/per_ts")
     parser.add_argument("--cycle-per-ts", type=str, default=None,
                         help='Per-intersection cycles as JSON, e.g. \'{"A0": 90, "A1": 120}\'')
+    add_scenario_eval_args(parser)
     
     args = parser.parse_args()
     
@@ -660,4 +673,5 @@ if __name__ == "__main__":
         cycle_mode=args.cycle_mode,
         cycle_default=args.cycle_default,
         cycle_per_ts=args.cycle_per_ts,
+        grid_args=args,
     )

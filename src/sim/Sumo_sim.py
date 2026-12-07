@@ -56,9 +56,11 @@ except ImportError:
 try:
     from src.environment.drl_algo.cycle_schedule import CycleScheduler, TsTimingInfo
     from src.environment.drl_algo.traffic_signal import scale_greens_to_total
+    from src.environment.drl_algo.scenario_sampler import ScenarioSampler, WarmupSampler, level_groups, regime_index
 except ImportError:
     from environment.drl_algo.cycle_schedule import CycleScheduler, TsTimingInfo
     from environment.drl_algo.traffic_signal import scale_greens_to_total
+    from environment.drl_algo.scenario_sampler import ScenarioSampler, WarmupSampler, level_groups, regime_index
 
 # Import preprocessing modules for phase standardization
 try:
@@ -374,6 +376,15 @@ class SumoSimulator(SimulatorAPI):
         cycle_seed: Any = None,  # Seed for the CycleScheduler RNG
         log_cycles: bool = True,  # Print the per-episode cycle summary
         debug_phase_timing: bool = False,  # Record per-second phases + phase state at each re-plan (tests)
+        scenario_pool: Optional[List[Dict[str, Any]]] = None,  # Multi-scenario demand pool (None → route_file)
+        scenario_cfg: Optional[Dict[str, Any]] = None,  # sampling, include_base_prob, sumo_seed_mode, ...
+        vtype_files: Optional[List[str]] = None,  # Loaded before every scenario file (default: scenario_cfg)
+        scenario_seed: Any = None,  # Seed for the ScenarioSampler RNG (independent of cycle_seed)
+        worker_index: int = 0,  # Phase offset of round_robin sampling
+        vector_index: int = 0,
+        warmup_cfg: Optional[Dict[str, Any]] = None,  # {enabled, train_s: [lo, hi], eval_s} (v2)
+        warmup_mode: str = "train",  # "train": t_w ~ U(train_s); "eval": t_w = eval_s
+        gridlock_cfg: Optional[Dict[str, Any]] = None,  # {enabled, no_arrival_s, min_vehicles} (v2)
     ):
         """Initialize SUMO simulator with all parameters."""
         # Configuration
@@ -383,6 +394,7 @@ class SumoSimulator(SimulatorAPI):
         self.use_gui = use_gui
         self.virtual_display = virtual_display
         self.begin_time = begin_time
+        self.num_seconds = num_seconds
         self.sim_max_time = begin_time + num_seconds
         self.max_depart_delay = max_depart_delay
         self.waiting_time_memory = waiting_time_memory
@@ -439,6 +451,45 @@ class SumoSimulator(SimulatorAPI):
         self.replan_log: Dict[str, List[Dict[str, Any]]] = {}
         self.cycle_scheduler = CycleScheduler(cycle_config, seed=cycle_seed)
         self.max_retention_s = float(self.cycle_scheduler.cfg.get("max_retention_s", 400))
+
+        # Multi-scenario demand: one scenario (route files + SUMO seed) per episode.
+        # Without a pool every episode uses `route_file` exactly as before.
+        self.scenario_cfg = dict(scenario_cfg or {})
+        if vtype_files is None:
+            vtype_files = self.scenario_cfg.get("vtype_files") or []
+        self.vtype_files = [str(v) for v in vtype_files]
+        self.scenario_sampler: Optional[ScenarioSampler] = None
+        self.level_group_map: Dict[float, int] = {}
+        if scenario_pool:
+            base_scenario = self.scenario_cfg.get("base_scenario")
+            self.scenario_sampler = ScenarioSampler(
+                scenario_pool,
+                self.scenario_cfg,
+                seed=scenario_seed,
+                base_scenario=base_scenario,
+                worker_index=worker_index,
+                vector_index=vector_index,
+                num_workers=int(self.scenario_cfg.get("num_workers", 1) or 1),
+            )
+            self.level_group_map = level_groups(scenario_pool, base_scenario)
+        self.log_scenarios = bool(self.scenario_cfg.get("log", True))
+        self.scenario_group_key = str(self.scenario_cfg.get("group_key", "none"))
+
+        # Warm-up (v2): the network's own programs run for t_w seconds before the
+        # agents take over; the agents then control exactly num_seconds.
+        # Own RNG stream (seed..., "warmup"): drawn after the scenario, before the cycles.
+        self.warmup_sampler = WarmupSampler(warmup_cfg, mode=warmup_mode, seed=scenario_seed)
+        self.current_warmup = 0
+        self.warmup_time = float(begin_time)
+        # Gridlock truncation (v2): no arrival for no_arrival_s while > min_vehicles are in the network.
+        self.gridlock_cfg = {"enabled": False, "no_arrival_s": 600, "min_vehicles": 50}
+        self.gridlock_cfg.update(gridlock_cfg or {})
+        self.gridlock_truncated = False
+        self._last_arrival_time = float(begin_time)
+        self.current_scenario: Optional[Dict[str, Any]] = None
+        self.current_route_file = route_file
+        self._explicit_seed = None  # seed passed to the current reset() (wins over the scenario's)
+        self._forced_scenario: Optional[str] = None  # reset(options={"scenario_id": ...})
         self.current_cycles: Dict[str, int] = {}
         self.ts_timings: Dict[str, TsTimingInfo] = {}
         self._static_timing_cache: Dict[str, Dict[str, Any]] = {}
@@ -577,12 +628,18 @@ class SumoSimulator(SimulatorAPI):
         # Update neighbor_provider with built traffic signals
         if self.neighbor_provider is not None:
             self.neighbor_provider.update_traffic_signals(self.traffic_signals)
+
+        # Warm-up: run the native programs until t_w (detector history keeps sampling,
+        # so the first observation already covers the last cycle window).
+        self._run_warmup()
         
-        # Initialize vehicles dict and counters
+        # Initialize vehicles dict and counters (episode counters start after warm-up)
         self.vehicles = {}
         self.num_arrived_vehicles = 0
         self.num_departed_vehicles = 0
         self.num_teleported_vehicles = 0
+        self.gridlock_truncated = False
+        self._last_arrival_time = self.get_sim_time()
         
         # Get initial observations
         initial_obs = {}
@@ -711,7 +768,8 @@ class SumoSimulator(SimulatorAPI):
                     )
             
             # Update vehicle counters
-            self.num_arrived_vehicles += self.sumo.simulation.getArrivedNumber()
+            n_arrived = self.sumo.simulation.getArrivedNumber()
+            self.num_arrived_vehicles += n_arrived
             self.num_departed_vehicles += self.sumo.simulation.getDepartedNumber()
             self.num_teleported_vehicles += self.sumo.simulation.getEndingTeleportNumber()
             
@@ -731,6 +789,16 @@ class SumoSimulator(SimulatorAPI):
                         time_to_act = True
                         break
             
+            # Gridlock: no arrival for no_arrival_s while the network is full → truncate.
+            if self.gridlock_cfg.get("enabled"):
+                t_now = self.get_sim_time()
+                if n_arrived > 0:
+                    self._last_arrival_time = t_now
+                elif (t_now - self._last_arrival_time >= float(self.gridlock_cfg["no_arrival_s"])
+                      and self.sumo.vehicle.getIDCount() > int(self.gridlock_cfg["min_vehicles"])):
+                    self.gridlock_truncated = True
+                    break
+
             # Check if simulation ended (prevent loop if no agents can ever act)
             if self.get_sim_step() >= self.sim_max_time:
                 break
@@ -741,14 +809,14 @@ class SumoSimulator(SimulatorAPI):
         # forces mid-cycle rewards for all agents (legacy mode keeps it).
         observations = {}
         rewards = {}
-        episode_over = self.get_sim_step() >= self.sim_max_time
+        episode_over = self.get_sim_step() >= self.sim_max_time or self.gridlock_truncated
         
         for ts_id in self.ts_ids:
             ts = self.traffic_signals.get(ts_id)
             if ts is None:
                 continue
             if self.compat_legacy:
-                emit = ts.time_to_act or self.fixed_ts
+                emit = ts.time_to_act or self.fixed_ts or self.gridlock_truncated
             else:
                 emit = ts.time_to_act or episode_over
             if emit:
@@ -765,6 +833,8 @@ class SumoSimulator(SimulatorAPI):
             "num_arrived": self.num_arrived_vehicles,
             "num_departed": self.num_departed_vehicles,
             "num_teleported": self.num_teleported_vehicles,
+            "gridlock_truncated": bool(self.gridlock_truncated),
+            "warmup_s": int(self.current_warmup),
         }
         
         return observations, rewards, dones, info
@@ -796,6 +866,8 @@ class SumoSimulator(SimulatorAPI):
         # Update seed if provided
         if seed is not None:
             self.sumo_seed = seed
+        self._explicit_seed = seed
+        self._forced_scenario = (options or {}).get("scenario_id") if isinstance(options, dict) else None
         
         # Initialize fresh simulation
         return self.initialize()
@@ -859,7 +931,9 @@ class SumoSimulator(SimulatorAPI):
             vehicles = list(self.sumo.vehicle.getIDList())
             speeds = [self.sumo.vehicle.getSpeed(vehicle) for vehicle in vehicles]
             waiting_times = [self.sumo.vehicle.getWaitingTime(vehicle) for vehicle in vehicles]
-            num_backlogged = self.sumo.simulation.getPendingVehiclesNumber()
+            # (getPendingVehiclesNumber does not exist in TraCI: this method used to
+            # raise and silently return {}, so system_* metrics were always missing.)
+            num_backlogged = len(self.sumo.simulation.getPendingVehicles())
 
             return {
                 "system_total_running": len(vehicles),
@@ -899,6 +973,11 @@ class SumoSimulator(SimulatorAPI):
                 info[f"{ts}_accumulated_waiting_time"] = accumulated_waiting[-1]
                 info[f"{ts}_average_speed"] = average_speed[-1]
                 info[f"{ts}_cycle_time"] = int(signal.delta_time)
+                if self.current_scenario is not None:
+                    info[f"{ts}_scenario_idx"] = int(self.current_scenario.get("index", -1))
+                    info[f"{ts}_scenario_group"] = self.get_scenario_group()
+                    info[f"{ts}_regime_idx"] = regime_index(
+                        (self.current_scenario.get("meta") or {}).get("regime_actual"))
 
             info["agents_total_stopped"] = sum(stopped)
             info["agents_total_accumulated_waiting_time"] = float(sum(accumulated_waiting))
@@ -942,7 +1021,7 @@ class SumoSimulator(SimulatorAPI):
         cmd = [binp, "-n", self.net_file]
         
         if not net_only:
-            cmd.extend(["-r", self.route_file])
+            cmd.extend(["-r", self.current_route_file or self.route_file])
             # cmd.extend(["--max-depart-delay", str(self.max_depart_delay)])
             # cmd.extend(["--waiting-time-memory", str(self.waiting_time_memory)])
             cmd.extend(["--time-to-teleport", str(self.time_to_teleport)])
@@ -975,8 +1054,103 @@ class SumoSimulator(SimulatorAPI):
         
         return cmd
 
+    def _select_scenario(self) -> None:
+        """Pick this episode's demand scenario (no-op without a scenario pool)."""
+        if self.scenario_sampler is None:
+            return
+        forced, self._forced_scenario = self._forced_scenario, None
+        sc = self.scenario_sampler.get(forced) if forced else self.scenario_sampler.next()
+        self.current_scenario = sc
+        self.current_route_file = ",".join(self.vtype_files + list(sc["files"]))
+        if self._explicit_seed is None and sc.get("sumo_seed") is not None:
+            self.sumo_seed = sc["sumo_seed"]
+        if self.log_scenarios:
+            print(f"[Scenario] id={sc['id']} family={sc['family']} sumo_seed={self.sumo_seed}")
+
+    def get_current_scenario(self) -> Optional[Dict[str, Any]]:
+        """Scenario of the current episode (``None`` without a scenario pool)."""
+        return self.current_scenario
+
+    def get_scenario_group(self) -> int:
+        """Normalisation group of the current scenario (0 without scenarios).
+
+        ``group_key: regime`` → index of ``meta.regime_actual`` in REGIMES;
+        otherwise the demand-level group (v1).
+        """
+        if not self.current_scenario:
+            return 0
+        if self.scenario_group_key == "regime":
+            return regime_index((self.current_scenario.get("meta") or {}).get("regime_actual"))
+        level = float((self.current_scenario.get("meta") or {}).get("level") or 1.0)
+        return int(self.level_group_map.get(level, 0))
+
+    def _run_warmup(self) -> None:
+        """Simulate ``current_warmup`` seconds under the programs SUMO is running.
+
+        RL mode: the network's own (native) programs, since no action was applied
+        yet; fixed-time mode: the fixed plan. Every agent then decides at t_w
+        (its first action restarts the program at phase 0), so decision times are
+        ``t_w + k·C_i``.
+
+        The programs are first shifted (:meth:`_align_programs_to_warmup`) so that
+        every one of them completes a cycle exactly at t_w: the first decision
+        then falls on a cycle boundary, like every later one, instead of cutting
+        the running phase without its yellow / all-red transition.
+        """
+        self._align_programs_to_warmup()
+        t_end = float(self.begin_time + int(self.current_warmup or 0))
+        while self.get_sim_time() < t_end - 1e-9:
+            self.sumo.simulationStep()
+            for ts_id in self.ts_ids:
+                ts = self.traffic_signals.get(ts_id)
+                if ts is not None:
+                    ts.update_detectors_history()
+        self.warmup_time = self.get_sim_time()
+        if self.current_warmup:
+            for ts in self.traffic_signals.values():
+                ts.next_action_time = self.warmup_time
+
+    def _align_programs_to_warmup(self) -> None:
+        """Shift each running program so that a cycle boundary falls exactly at t_w.
+
+        At ``begin_time`` the program of signal i is moved to cycle position
+        ``(-t_w) mod C_prog`` (``setPhase`` + ``setPhaseDuration``). This only
+        changes the programs' offsets, identically for every controller (AI,
+        max-pressure, fixed-time), so warm-up trajectories stay paired. Skipped
+        without warm-up and in ``compat_legacy`` mode (exact legacy behaviour).
+        """
+        t_w = int(self.current_warmup or 0)
+        if t_w <= 0 or self.compat_legacy:
+            return
+        tl = self.sumo.trafficlight
+        for ts_id in self.traffic_signals:
+            try:
+                running = tl.getProgram(ts_id)
+                logics = tl.getAllProgramLogics(ts_id)
+                logic = next((lg for lg in logics if lg.programID == running), logics[0])
+                durations = [float(ph.duration) for ph in logic.phases]
+                cycle = sum(durations)
+                if cycle <= 0:
+                    continue
+                pos = (-t_w) % cycle
+                if pos < 1e-9:
+                    continue
+                start = 0.0
+                for i, d in enumerate(durations):
+                    if start <= pos < start + d:
+                        tl.setPhase(ts_id, i)
+                        tl.setPhaseDuration(ts_id, start + d - pos)
+                        break
+                    start += d
+            except Exception as e:
+                print(f"[SumoSim] Warning: could not align {ts_id} to the warm-up end: {e}")
+
     def _start_simulation(self):
         """Start SUMO simulation (handles both fresh start and reload/reset)."""
+        self._select_scenario()
+        # Order of the per-episode draws: scenario → warm-up → cycles (in _build_traffic_signals).
+        self.current_warmup = int(self.warmup_sampler.next())
+        self.sim_max_time = self.begin_time + self.current_warmup + self.num_seconds
         cmd = self._build_cmd(gui=self.use_gui, net_only=False)
         
         # Setup virtual display if needed

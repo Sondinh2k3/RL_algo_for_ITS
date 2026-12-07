@@ -1,0 +1,689 @@
+{
+  "input_hash": "f919795647e3870ecbd9ce6e0b917bb3f79b5725157a47200f040dd602e2d960",
+  "generated_at": "2026-12-01T20:24:50",
+  "d_cap": 4838.4,
+  "d0": 4200.0,
+  "bracket": [
+    4838.4,
+    4872.0
+  ],
+  "refine_rounds": 3,
+  "points_per_round": 4,
+  "criteria": {
+    "insertion_min": 0.97,
+    "slope_tol": 0.02,
+    "slope_window_s": 1800,
+    "seeds": [
+      0,
+      1
+    ]
+  },
+  "checks": {
+    "half_sustainable": true,
+    "double_fails": true,
+    "sustainable_above_d_cap": [],
+    "failing_below_d_cap": [
+      4804.8
+    ]
+  },
+  "thresholds": {
+    "delay_ref": 82.15122490001589,
+    "delay_free_moderate": 87.99551013298296,
+    "delay_moderate_heavy": 141.04061258298677
+  },
+  "d_base": 4703.0,
+  "base_ratio": 0.9720155423280424,
+  "sumo_args": "--step-length 1 --lateral-resolution 0.5 --ignore-route-errors --tls.actuated.jam-threshold 30 --device.rerouting.adaptation-steps 18 --device.rerouting.adaptation-interval 10",
+  "time_to_teleport": 300,
+  "end_s": 3900,
+  "points": [
+    {
+      "d_vph": 1451.5,
+      "sustainable": true,
+      "insertion_ratio": 1.0,
+      "slope_vehicles": -0.0015750011660377336,
+      "growth_end": -0.0014594525798573912,
+      "mean_delay": 73.67337149448001,
+      "mean_waiting_s": 53.635331092934706,
+      "teleports_total": 2.0,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 91.5,
+      "collisions": 2.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 1.0,
+          "slope_vehicles": -0.002299582947173321,
+          "mean_delay": 72.91543086172344,
+          "teleports_total": 2
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 1.0,
+          "slope_vehicles": -0.0008504193849021459,
+          "mean_delay": 74.43131212723658,
+          "teleports_total": 2
+        }
+      ],
+      "rho": 0.3
+    },
+    {
+      "d_vph": 2419.2,
+      "sustainable": true,
+      "insertion_ratio": 1.0,
+      "slope_vehicles": 0.00034561970833673933,
+      "growth_end": -6.634885405851261e-05,
+      "mean_delay": 82.15122490001589,
+      "mean_waiting_s": 58.309101385783016,
+      "teleports_total": 3.0,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 155.5,
+      "collisions": 3.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 0,
+          "insertion_ratio": 1.0,
+          "slope_vehicles": -0.0003252299605781954,
+          "mean_delay": 83.23236989591673,
+          "teleports_total": 3
+        },
+        {
+          "seed": 1,
+          "insertion_ratio": 1.0,
+          "slope_vehicles": 0.001016469377251674,
+          "mean_delay": 81.07007990411505,
+          "teleports_total": 3
+        }
+      ],
+      "rho": 0.5
+    },
+    {
+      "d_vph": 2661.1,
+      "sustainable": true,
+      "insertion_ratio": 1.0,
+      "slope_vehicles": -0.0012889783733642563,
+      "growth_end": -0.00024598978046479653,
+      "mean_delay": 87.99551013298296,
+      "mean_waiting_s": 62.49743330944418,
+      "teleports_total": 5.5,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 168.5,
+      "collisions": 5.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 0,
+          "insertion_ratio": 1.0,
+          "slope_vehicles": -0.000482487491065067,
+          "mean_delay": 82.59653113553112,
+          "teleports_total": 3
+        },
+        {
+          "seed": 1,
+          "insertion_ratio": 1.0,
+          "slope_vehicles": -0.0020954692556634457,
+          "mean_delay": 93.39448913043479,
+          "teleports_total": 8
+        }
+      ],
+      "rho": 0.55
+    },
+    {
+      "d_vph": 4112.6,
+      "sustainable": true,
+      "insertion_ratio": 0.9807001795332136,
+      "slope_vehicles": 0.003927163831542856,
+      "growth_end": 0.011245902639110796,
+      "mean_delay": 141.04061258298677,
+      "mean_waiting_s": 101.84622842928093,
+      "teleports_total": 9.5,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 337.5,
+      "collisions": 9.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9780071813285458,
+          "slope_vehicles": 0.0014228418640183224,
+          "mean_delay": 139.90929292929295,
+          "teleports_total": 11
+        },
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9833931777378815,
+          "slope_vehicles": 0.00643148579906739,
+          "mean_delay": 142.1719322366806,
+          "teleports_total": 8
+        }
+      ],
+      "rho": 0.85
+    },
+    {
+      "d_vph": 4200.0,
+      "sustainable": true,
+      "insertion_ratio": 0.9837344761196157,
+      "slope_vehicles": 0.0038283708959440206,
+      "growth_end": 0.011013488038066371,
+      "mean_delay": 160.06426888481474,
+      "mean_waiting_s": 112.50353887806197,
+      "teleports_total": 9.5,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 388.0,
+      "collisions": 9.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9837326885029677,
+          "slope_vehicles": 0.004996362754607161,
+          "mean_delay": 149.6962220058423,
+          "teleports_total": 13
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9837362637362638,
+          "slope_vehicles": 0.0026603790372808794,
+          "mean_delay": 170.43231576378722,
+          "teleports_total": 6
+        }
+      ],
+      "rho": 0.8681
+    },
+    {
+      "d_vph": 4368.0,
+      "sustainable": true,
+      "insertion_ratio": 0.9879494829883244,
+      "slope_vehicles": 0.010864112592326268,
+      "growth_end": 0.016012574022133953,
+      "mean_delay": 175.60821382191565,
+      "mean_waiting_s": 122.63111248635144,
+      "teleports_total": 12.5,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 503.0,
+      "collisions": 12.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9890040177627405,
+          "slope_vehicles": 0.012773434563632254,
+          "mean_delay": 169.61906937799043,
+          "teleports_total": 14
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9868949482139082,
+          "slope_vehicles": 0.008954790621020283,
+          "mean_delay": 181.59735826584088,
+          "teleports_total": 11
+        }
+      ],
+      "rho": 0.9028
+    },
+    {
+      "d_vph": 4536.0,
+      "sustainable": true,
+      "insertion_ratio": 0.9775066389299742,
+      "slope_vehicles": 0.007383289167886926,
+      "growth_end": 0.013969119664340965,
+      "mean_delay": 178.32962561709198,
+      "mean_waiting_s": 125.98940265338655,
+      "teleports_total": 12.5,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 476.5,
+      "collisions": 12.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.978415801262472,
+          "slope_vehicles": 0.00828450520833332,
+          "mean_delay": 159.34593100297008,
+          "teleports_total": 13
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9765974765974766,
+          "slope_vehicles": 0.006482073127440533,
+          "mean_delay": 197.31332023121388,
+          "teleports_total": 12
+        }
+      ],
+      "rho": 0.9375
+    },
+    {
+      "d_vph": 4704.0,
+      "sustainable": true,
+      "insertion_ratio": 0.9760404617890386,
+      "slope_vehicles": 0.0023468802000253695,
+      "growth_end": 0.00895718886658868,
+      "mean_delay": 177.09444601152296,
+      "mean_waiting_s": 125.94853814116372,
+      "teleports_total": 11.0,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 467.5,
+      "collisions": 11.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9740718915733647,
+          "slope_vehicles": 0.008882436837815803,
+          "mean_delay": 161.7846738890117,
+          "teleports_total": 7
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9780090320047123,
+          "slope_vehicles": -0.004188676437765064,
+          "mean_delay": 192.40421813403418,
+          "teleports_total": 15
+        }
+      ],
+      "rho": 0.9722
+    },
+    {
+      "d_vph": 4737.6,
+      "sustainable": true,
+      "insertion_ratio": 0.9718232337230828,
+      "slope_vehicles": 0.010090788731788352,
+      "growth_end": 0.01593793383110126,
+      "mean_delay": 189.65304334152088,
+      "mean_waiting_s": 130.8187897588058,
+      "teleports_total": 16.5,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 563.0,
+      "collisions": 16.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.968792666276575,
+          "slope_vehicles": 0.011507136721073135,
+          "mean_delay": 199.6156220365771,
+          "teleports_total": 18
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9748538011695906,
+          "slope_vehicles": 0.00867444074250357,
+          "mean_delay": 179.69046464646468,
+          "teleports_total": 15
+        }
+      ],
+      "rho": 0.9792
+    },
+    {
+      "d_vph": 4771.2,
+      "sustainable": true,
+      "insertion_ratio": 0.9778262223758115,
+      "slope_vehicles": 0.009421097578999551,
+      "growth_end": 0.017907464605081885,
+      "mean_delay": 180.74070571768877,
+      "mean_waiting_s": 126.45183499629856,
+      "teleports_total": 11.5,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 562.5,
+      "collisions": 11.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9709358651424143,
+          "slope_vehicles": 0.007649621212121211,
+          "mean_delay": 175.562210899424,
+          "teleports_total": 13
+        },
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9847165796092088,
+          "slope_vehicles": 0.011192573945877892,
+          "mean_delay": 185.91920053595354,
+          "teleports_total": 10
+        }
+      ],
+      "rho": 0.9861
+    },
+    {
+      "d_vph": 4804.8,
+      "sustainable": false,
+      "insertion_ratio": 0.9689598782174639,
+      "slope_vehicles": 0.011143050021018402,
+      "growth_end": 0.019845112574806593,
+      "mean_delay": 187.405689427367,
+      "mean_waiting_s": 130.8054389023118,
+      "teleports_total": 10.5,
+      "jam_teleports": 1.0,
+      "max_vehicles_in_net": 586.5,
+      "collisions": 9.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9680830609498173,
+          "slope_vehicles": 0.0058144271747305075,
+          "mean_delay": 196.1605443998215,
+          "teleports_total": 11
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9698366954851104,
+          "slope_vehicles": 0.016471672867306296,
+          "mean_delay": 178.6508344549125,
+          "teleports_total": 10
+        }
+      ],
+      "rho": 0.9931
+    },
+    {
+      "d_vph": 4838.4,
+      "sustainable": true,
+      "insertion_ratio": 0.9709986978702586,
+      "slope_vehicles": 0.01448563977177025,
+      "growth_end": 0.020909768004231312,
+      "mean_delay": 194.77554165796897,
+      "mean_waiting_s": 135.96063127889144,
+      "teleports_total": 15.0,
+      "jam_teleports": 0.0,
+      "max_vehicles_in_net": 634.0,
+      "collisions": 14.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9730864668829929,
+          "slope_vehicles": 0.01837240128366122,
+          "mean_delay": 174.45859802847755,
+          "teleports_total": 16
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9689109288575243,
+          "slope_vehicles": 0.01059887825987928,
+          "mean_delay": 215.0924852874604,
+          "teleports_total": 14
+        }
+      ],
+      "rho": 1.0
+    },
+    {
+      "d_vph": 4872.0,
+      "sustainable": false,
+      "insertion_ratio": 0.9503653145751636,
+      "slope_vehicles": 0.010828776170619192,
+      "growth_end": 0.023096052169499465,
+      "mean_delay": 194.09856381427755,
+      "mean_waiting_s": 135.84734252378723,
+      "teleports_total": 24.5,
+      "jam_teleports": 11.0,
+      "max_vehicles_in_net": 660.0,
+      "collisions": 13.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9569912845774915,
+          "slope_vehicles": 0.006660672628304808,
+          "mean_delay": 189.72051555555558,
+          "teleports_total": 8
+        },
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9437393445728358,
+          "slope_vehicles": 0.014996879712933576,
+          "mean_delay": 198.47661207299953,
+          "teleports_total": 41
+        }
+      ],
+      "rho": 1.0069
+    },
+    {
+      "d_vph": 5040.0,
+      "sustainable": false,
+      "insertion_ratio": 0.9641709281898414,
+      "slope_vehicles": 0.013888892865035914,
+      "growth_end": 0.023210004509187775,
+      "mean_delay": 190.78428430218105,
+      "mean_waiting_s": 133.47275211292504,
+      "teleports_total": 15.0,
+      "jam_teleports": 1.5,
+      "max_vehicles_in_net": 667.0,
+      "collisions": 13.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 0,
+          "insertion_ratio": 0.9668315924500641,
+          "slope_vehicles": 0.012408458138153977,
+          "mean_delay": 186.6220238348585,
+          "teleports_total": 14
+        },
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9615102639296188,
+          "slope_vehicles": 0.015369327591917852,
+          "mean_delay": 194.94654476950356,
+          "teleports_total": 16
+        }
+      ],
+      "rho": 1.0417
+    },
+    {
+      "d_vph": 5880.0,
+      "sustainable": false,
+      "insertion_ratio": 0.9038008481231349,
+      "slope_vehicles": 0.017412224939333094,
+      "growth_end": 0.035229373383171524,
+      "mean_delay": 242.7426500778965,
+      "mean_waiting_s": 170.45381440441548,
+      "teleports_total": 105.0,
+      "jam_teleports": 71.0,
+      "max_vehicles_in_net": 1170.5,
+      "collisions": 21.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 0,
+          "insertion_ratio": 0.905135856761426,
+          "slope_vehicles": 0.016088817694758163,
+          "mean_delay": 233.41720980223562,
+          "teleports_total": 101
+        },
+        {
+          "seed": 1,
+          "insertion_ratio": 0.9024658394848437,
+          "slope_vehicles": 0.018735632183908026,
+          "mean_delay": 252.0680903535574,
+          "teleports_total": 109
+        }
+      ],
+      "rho": 1.2153
+    },
+    {
+      "d_vph": 6720.0,
+      "sustainable": false,
+      "insertion_ratio": 0.8500266937726908,
+      "slope_vehicles": 0.012738650320656283,
+      "growth_end": 0.035674809134871255,
+      "mean_delay": 290.45174243338306,
+      "mean_waiting_s": 207.71936859241546,
+      "teleports_total": 108.0,
+      "jam_teleports": 62.5,
+      "max_vehicles_in_net": 1302.5,
+      "collisions": 22.5,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.8443039714167926,
+          "slope_vehicles": 0.014208039084378416,
+          "mean_delay": 288.5749979707792,
+          "teleports_total": 111
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.8557494161285891,
+          "slope_vehicles": 0.01126926155693415,
+          "mean_delay": 292.3284868959869,
+          "teleports_total": 105
+        }
+      ],
+      "rho": 1.3889
+    },
+    {
+      "d_vph": 7560.0,
+      "sustainable": false,
+      "insertion_ratio": 0.814140920747344,
+      "slope_vehicles": 0.006404827492043132,
+      "growth_end": 0.030769043816838596,
+      "mean_delay": 337.21691496810917,
+      "mean_waiting_s": 238.2672772593827,
+      "teleports_total": 101.0,
+      "jam_teleports": 50.5,
+      "max_vehicles_in_net": 1380.0,
+      "collisions": 30.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.7794602515569666,
+          "slope_vehicles": 0.006790795680078349,
+          "mean_delay": 329.62181226582527,
+          "teleports_total": 118
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.8488215899377214,
+          "slope_vehicles": 0.006018859304007914,
+          "mean_delay": 344.81201767039306,
+          "teleports_total": 84
+        }
+      ],
+      "rho": 1.5625
+    },
+    {
+      "d_vph": 8400.0,
+      "sustainable": false,
+      "insertion_ratio": 0.7744860943168077,
+      "slope_vehicles": 0.006176474749703451,
+      "growth_end": 0.03310541829444913,
+      "mean_delay": 341.5232620983224,
+      "mean_waiting_s": 240.48146034893225,
+      "teleports_total": 141.5,
+      "jam_teleports": 80.5,
+      "max_vehicles_in_net": 1515.5,
+      "collisions": 33.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 0,
+          "insertion_ratio": 0.7791579641640101,
+          "slope_vehicles": 0.0034842500664299275,
+          "mean_delay": 359.43648054440763,
+          "teleports_total": 124
+        },
+        {
+          "seed": 1,
+          "insertion_ratio": 0.7698142244696053,
+          "slope_vehicles": 0.008868699432976974,
+          "mean_delay": 323.61004365223715,
+          "teleports_total": 159
+        }
+      ],
+      "rho": 1.7361
+    },
+    {
+      "d_vph": 9676.8,
+      "sustainable": false,
+      "insertion_ratio": 0.7073453417861439,
+      "slope_vehicles": 0.002803200206697792,
+      "growth_end": 0.033345666382626336,
+      "mean_delay": 331.6211356759805,
+      "mean_waiting_s": 228.74773083665644,
+      "teleports_total": 199.0,
+      "jam_teleports": 128.0,
+      "max_vehicles_in_net": 1579.5,
+      "collisions": 34.0,
+      "seeds": [
+        0,
+        1
+      ],
+      "per_seed": [
+        {
+          "seed": 1,
+          "insertion_ratio": 0.6716318151437028,
+          "slope_vehicles": 0.004474185914011471,
+          "mean_delay": 308.2047399054202,
+          "teleports_total": 263
+        },
+        {
+          "seed": 0,
+          "insertion_ratio": 0.743058868428585,
+          "slope_vehicles": 0.0011322144993841138,
+          "mean_delay": 355.0375314465408,
+          "teleports_total": 135
+        }
+      ],
+      "rho": 2.0
+    }
+  ],
+  "elapsed_s": 769.431923866272,
+  "base_file": "leductho-base.rou.xml"
+}

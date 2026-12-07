@@ -21,13 +21,13 @@ import json
 import argparse
 from pathlib import Path
 from datetime import datetime
-from typing import Dict, Optional, Any, Tuple
+from typing import Dict, Optional, Any
 
 import numpy as np
 import torch
 
 import ray
-from ray import tune, air
+from ray import tune
 from ray.rllib.algorithms.ppo import PPOConfig
 from ray.rllib.models import ModelCatalog
 from ray.tune.stopper import Stopper
@@ -37,10 +37,8 @@ from ray.tune import register_trainable
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.environment.rllib_utils import (
-    SumoMultiAgentEnv,
     get_network_ts_ids,
     register_sumo_env,
-    override_config,
 )
 from src.models.mgmq_model import MGMQTorchModel, LocalMGMQTorchModel
 from src.models.mlp_model import MLPTorchModel
@@ -54,9 +52,7 @@ from src.config import (
     get_training_config,
     get_reward_config,
     get_env_config,
-    get_cycle_config,
     get_network_config,
-    get_history_length,
     is_local_gnn_enabled,
     get_scenario_config,
     load_scenario_pool,
@@ -73,7 +69,7 @@ from src.config import (
     select_stratified_val_pool,
 )
 from src.environment.drl_algo.cycle_schedule import expected_decisions_per_agent
-from src.algorithm.mgmq_ppo import MGMQPPO, MGMQPPOConfig, MGMQPPOTorchPolicy
+from src.algorithm.mgmq_ppo import MGMQPPO, MGMQPPOConfig
 from src.callbacks.diagnostic_callback import DiagnosticCallback, SELECTION_METRIC, selection_score
 
 
@@ -293,49 +289,6 @@ class MGMQStopper(Stopper):
     
     def stop_all(self):
         return False
-
-
-class NormalizerStateCallback:
-    """Callback to save/restore reward normalizer state with checkpoints.
-    
-    This ensures that when training is resumed, the reward normalization
-    statistics (mean, variance, count) are restored to maintain consistency.
-    
-    The normalizer state is saved to a JSON file alongside the mgmq_training_config.json.
-    """
-    
-    def __init__(self, output_dir: Path, experiment_name: str):
-        """
-        Args:
-            output_dir: Base output directory for training results
-            experiment_name: Name of the experiment
-        """
-        self.state_file = output_dir / experiment_name / "normalizer_state.json"
-    
-    def save_state(self, env):
-        """Save normalizer state from environment to file."""
-        try:
-            state = env.get_normalizer_state()
-            if state:
-                self.state_file.parent.mkdir(parents=True, exist_ok=True)
-                with open(self.state_file, 'w') as f:
-                    json.dump(state, f, indent=2)
-                print(f"✓ Saved normalizer state to: {self.state_file}")
-        except Exception as e:
-            print(f"⚠ Warning: Failed to save normalizer state: {e}")
-    
-    def restore_state(self, env):
-        """Restore normalizer state from file to environment."""
-        try:
-            if self.state_file.exists():
-                with open(self.state_file, 'r') as f:
-                    state = json.load(f)
-                env.set_normalizer_state(state)
-                return True
-            return False
-        except Exception as e:
-            print(f"⚠ Warning: Failed to restore normalizer state: {e}")
-            return False
 
 
 def _action_dist_for_mode(action_mode: str) -> dict:
@@ -635,7 +588,6 @@ def train_mgmq_ppo(
     print("PPO Hyperparameters:")
     print(f"  gamma: {gamma}, lambda: {lambda_}, clip_param: {clip_param}")
     print(f"  entropy_coeff: {entropy_coeff}")
-    # print(f"  entropy_coeff_schedule: {entropy_coeff_schedule}")
     print(f"  train_batch_size: {train_batch_size}, minibatch_size: {minibatch_size}")
     print(f"  num_sgd_iter: {num_sgd_iter}")
     print(f"  lr_schedule: {lr_schedule}")
@@ -643,7 +595,6 @@ def train_mgmq_ppo(
     print(f"  grad_clip: {grad_clip}")
     print(f"  vf_clip_param: {vf_clip_param}, vf_loss_coeff: {vf_loss_coeff}")
     print(f"  kl_target: {kl_target}, kl_coeff_floor: {kl_coeff_floor}")
-    # print(f"  lr_schedule: {lr_schedule}")
     if use_local_gnn:
         print(f"  Local GNN: ENABLED (neighbors={max_neighbors})")
     print(f"  normalize_reward: {normalize_reward}, clip_rewards: {clip_rewards}")

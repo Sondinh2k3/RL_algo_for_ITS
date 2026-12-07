@@ -82,9 +82,13 @@ def run_episode(
     """Run one episode of a ``SumoMultiAgentEnv``; return per-episode metrics.
 
     ``act_fn(obs_dict) -> action_dict`` (``{}`` for the fixed-time baseline).
+    An ``act_fn`` with an ``on_reset(env)`` method (e.g. a
+    :class:`src.controllers.Controller`) is bound to the env after every reset.
     """
     options = {"scenario_id": scenario_id} if scenario_id else None
     obs, info = env.reset(seed=sumo_seed, options=options)
+    if hasattr(act_fn, "on_reset"):
+        act_fn.on_reset(env)
     waits, queues = [], []
     steps, last_info = 0, {}
     while True:
@@ -237,6 +241,24 @@ def assign_scenarios(n_scenarios: int, worker_ids: Sequence[int]) -> Dict[int, L
     return out
 
 
+def _dispatch_on_env_runners(
+    group,
+    n_jobs: int,
+    workers: Optional[int],
+    worker_fn_factory: Callable[[Dict[int, List[int]]], Callable],
+) -> List[Dict[str, Any]]:
+    """Run ``worker_fn_factory(assignment)`` across healthy remote env-runners (or local fallback)."""
+    healthy = sorted(group.healthy_env_runner_ids()) if group is not None else []
+    k = min(len(healthy), int(workers or len(healthy) or 0), n_jobs)
+    if k == 0:
+        fn = worker_fn_factory(assign_scenarios(n_jobs, [0]))
+        return fn(group.local_env_runner)
+    ids = healthy[:k]
+    fn = worker_fn_factory(assign_scenarios(n_jobs, ids))
+    results = group.foreach_env_runner(fn, local_env_runner=False, remote_worker_ids=ids)
+    return [r for res in results for r in (res or [])]
+
+
 def validation_jobs(pool: List[Dict[str, Any]], seeds: Optional[Sequence[int]] = None) -> List[Dict[str, Any]]:
     """Legacy job builder: ``[{scenario, seed, ft}]`` using manifest ``ft_by_seed``."""
     jobs = []
@@ -304,7 +326,8 @@ def compute_baseline_cache_key(val_env_config: Dict[str, Any], jobs: List[Dict[s
         for j in jobs
     )
     payload = {
-        "version": 1,
+        # 2: signal programs aligned to the warm-up end (SumoSimulator._align_programs_to_warmup)
+        "version": 2,
         "env": fingerprint,
         "jobs": canonical_jobs,
     }
@@ -469,16 +492,9 @@ def ensure_val_baselines(
         group = getattr(algorithm, "env_runner_group", None) or getattr(algorithm, "workers", None)
 
     if group is not None:
-        healthy = sorted(group.healthy_env_runner_ids())
-        k = min(len(healthy), int(workers or len(healthy) or 0), len(jobs))
-        if k == 0:
-            fn = _baseline_worker_fn(jobs, val_env_config, assign_scenarios(len(jobs), [0]))
-            rows = fn(group.local_env_runner)
-        else:
-            ids = healthy[:k]
-            fn = _baseline_worker_fn(jobs, val_env_config, assign_scenarios(len(jobs), ids))
-            results = group.foreach_env_runner(fn, local_env_runner=False, remote_worker_ids=ids)
-            rows = [r for res in results for r in (res or [])]
+        rows = _dispatch_on_env_runners(
+            group, len(jobs), workers, lambda asgn: _baseline_worker_fn(jobs, val_env_config, asgn)
+        )
     else:
         n_proc = int(workers or max(1, min(os.cpu_count() or 1, 8)))
         n_proc = min(n_proc, len(jobs))
@@ -771,32 +787,29 @@ def run_validation(algorithm, val_cfg: Dict[str, Any], eval_index: int = 0) -> D
     """Run periodic validation (rotating | full | legacy) with the current policy."""
     mode = str(val_cfg.get("mode") or "legacy")
     group = getattr(algorithm, "env_runner_group", None) or getattr(algorithm, "workers", None)
-    healthy = sorted(group.healthy_env_runner_ids()) if group is not None else []
 
     if mode == "legacy":
         jobs = validation_jobs(val_cfg["pool"], val_cfg.get("seeds"))
-        k = min(len(healthy), int(val_cfg.get("workers") or len(healthy) or 0), len(jobs))
         t0 = time.perf_counter()
-        if k == 0:
-            fn = _val_worker_fn(jobs, val_cfg["env_config"], assign_scenarios(len(jobs), [0]), gain_clip=None)
-            rows = fn(group.local_env_runner)
-        else:
-            ids = healthy[:k]
-            fn = _val_worker_fn(jobs, val_cfg["env_config"], assign_scenarios(len(jobs), ids), gain_clip=None)
-            results = group.foreach_env_runner(fn, local_env_runner=False, remote_worker_ids=ids)
-            rows = [r for res in results for r in (res or [])]
+        rows = _dispatch_on_env_runners(
+            group,
+            len(jobs),
+            val_cfg.get("workers"),
+            lambda asgn: _val_worker_fn(jobs, val_cfg["env_config"], asgn, gain_clip=None),
+        )
         summary = summarize_validation(rows, len(jobs))
-        summary["val_seconds"] = time.perf_counter() - t0
-        summary["val_baseline_seconds"] = 0.0
-        summary["val_mode"] = "legacy"
-        summary["_rows"] = rows
+        summary.update({
+            "val_seconds": time.perf_counter() - t0,
+            "val_baseline_seconds": 0.0,
+            "val_mode": "legacy",
+            "_rows": rows,
+        })
         return summary
 
     # Rotating or full mode: fixed stratified pool × fixed seeds + cached baselines.
     all_jobs = build_fixed_val_jobs(val_cfg["pool"], val_cfg.get("seeds"))
     baselines = getattr(algorithm, "_mgmq_val_baselines", None)
-    baseline_seconds = 0.0
-    baseline_cache_hit = True
+    baseline_seconds, baseline_cache_hit = 0.0, True
     if baselines is None:
         baselines, baseline_seconds, baseline_cache_hit, _ = ensure_val_baselines(
             val_cfg["env_config"],
@@ -820,26 +833,18 @@ def run_validation(algorithm, val_cfg: Dict[str, Any], eval_index: int = 0) -> D
     else:
         raise ValueError(f"Unknown val mode: {mode!r}")
 
-    enriched_jobs: List[Dict[str, Any]] = []
-    for j in jobs:
-        sid = str(j["scenario_id"])
-        seed = int(j["seed"])
-        b = baselines[(sid, seed)]
-        enriched_jobs.append({**j, "r_ft": b["r_ft"], "r_zero": b["r_zero"]})
-
+    enriched_jobs = [
+        {**j, **baselines[(str(j["scenario_id"]), int(j["seed"]))]}
+        for j in jobs
+    ]
     gain_clip = val_cfg.get("gain_clip", VAL_GAIN_CLIP_DEFAULT)
-    k = min(len(healthy), int(val_cfg.get("workers") or len(healthy) or 0), len(enriched_jobs))
     t0 = time.perf_counter()
-    if k == 0:
-        fn = _val_worker_fn(enriched_jobs, val_cfg["env_config"], assign_scenarios(len(enriched_jobs), [0]),
-                            gain_clip=gain_clip)
-        rows = fn(group.local_env_runner)
-    else:
-        ids = healthy[:k]
-        fn = _val_worker_fn(enriched_jobs, val_cfg["env_config"], assign_scenarios(len(enriched_jobs), ids),
-                            gain_clip=gain_clip)
-        results = group.foreach_env_runner(fn, local_env_runner=False, remote_worker_ids=ids)
-        rows = [r for res in results for r in (res or [])]
+    rows = _dispatch_on_env_runners(
+        group,
+        len(enriched_jobs),
+        val_cfg.get("workers"),
+        lambda asgn: _val_worker_fn(enriched_jobs, val_cfg["env_config"], asgn, gain_clip=gain_clip),
+    )
     val_seconds = time.perf_counter() - t0
 
     cur = summarize_val_rows(rows)

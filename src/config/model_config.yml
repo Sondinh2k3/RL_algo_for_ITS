@@ -32,17 +32,19 @@ network:
   # (v1: scripts/generate_scenarios.py, manifest scenarios/manifest.json)
   scenarios:
     enabled: true
-    manifest: scenarios_v2/manifest.json  # relative to network/<name>/
+    # Compact 8 high-contrast train scenarios (+ full held-out val/test/ood splits).
+    # Switch back to scenarios_v2/manifest.json for the full 274-scenario pool.
+    manifest: scenarios_v2/manifest_compact8.json
     vtype_files: null                   # null → [<name>.rou.xml], always loaded before the scenario file
     train_split: train
     val_split: val
-    sampling: by_regime                 # by_regime | plr | uniform | by_family | round_robin
+    sampling: round_robin               # round_robin: every iter covers all 8 scenarios evenly (by_regime | plr | uniform)
     regime_weights: {free: 0.15, moderate: 0.30, heavy: 0.35, oversat: 0.20}   # by_regime (regime_actual)
     plr: {lambda_stale: 0.3, beta: 0.3, regime_floor: 0.10, history: 16}       # sampling: plr only
     family_weights: {}                  # by_family only, fnmatch on "level|profile|skew", e.g. {"L100|*|*": 1.5}
-    include_base_prob: 0.1              # probability that a training episode uses the real demand (real_base)
+    include_base_prob: 0.0              # real_base is already one of the 8 compact scenarios
     sumo_seed_mode: per_episode         # per_episode (reproducible per episode) | fixed | random
-    val_every: 10                       # deterministic validation every N iterations (0 = off)
+    val_every: 0                        # 0 = off during training (eval offline via tools/select_final_checkpoint.py)
     val_workers: null                   # env-runners used for validation (null = all)
     # Rotating validation with cached fixed-time & zero-action baselines:
     # - mode: rotating | full | legacy (legacy = old behaviour using val_ids + manifest ft)
@@ -120,21 +122,18 @@ ppo:
   gamma: 0.99
   lambda_: 0.95
   clip_param: 0.2
-  entropy_coeff: 0.02
-  kl_target: 0.01
+  entropy_coeff: 0.01
+  kl_target: 0.03
   kl_coeff_floor: 0.1
-  # Symmetric value clipping (Δvalue), like the OpenAI PPO baseline.
-  # Independent of reward scale: applied to (V - V_old), not to MSE.
-  vf_clip_param: 0.2
+  # Relaxed VF clip so the critic can converge quickly in early iterations.
+  vf_clip_param: 100.0
   vf_loss_coeff: 0.5
-  num_sgd_iter: 4                # R1: 6
-  grad_clip: 1.0
-  # R2 (§5.1): schedules over the FRACTION of the run (converted to timesteps =
-  # fraction × num_iterations × train_batch_size). learning_rate / entropy_coeff
-  # above are only used when the schedules are null.
-  lr_schedule: [[0, 3.0e-4], [0.6, 1.0e-4], [1.0, 1.0e-4]]
-  entropy_coeff_schedule: [[0, 0.01], [0.6, 0.003], [1.0, 0.003]]
-  episodes_per_iter: 24          # episodes per iteration with scenarios (default 24; R2 old: 32)
+  num_sgd_iter: 8
+  grad_clip: 5.0
+  # Constant LR & entropy (set schedules when running long 200+ iter trainings).
+  lr_schedule: null
+  entropy_coeff_schedule: null
+  episodes_per_iter: 24          # 24 = 3 × 8 compact scenarios across 8 workers (exact round-robin balance)
 
   # Heterogeneous cycles (see docs/Heterogeneous_Cycles.md)
   smdp_discount: true          # γ_i = γ^(C_i / C_ref)
@@ -225,13 +224,12 @@ environment:
   # The agent always controls exactly num_seconds after t_w.
   warmup:
     enabled: true
-    train_s: [0, 900]
+    train_s: [300, 300]
     eval_s: 300
     controller: native
 
-  # v2 (§4.2): end the episode (truncated, value bootstrapped) when no vehicle arrived
-  # for no_arrival_s while more than min_vehicles are in the network.
-  gridlock_truncate: {enabled: true, no_arrival_s: 600, min_vehicles: 50}
+  # Disabled during compact training so train and eval have identical episode lengths.
+  gridlock_truncate: {enabled: false, no_arrival_s: 600, min_vehicles: 50}
 
   # Reward normalization — SB3-style scale-only return-based RMS.
   # The env divides each reward by sqrt(var(R)) where R is a per-agent
@@ -250,7 +248,7 @@ environment:
     # native : mỗi nút dùng tổng duration của tlLogic gốc trong .net.xml
     # per_ts : lấy từ `per_ts`, nút không có trong danh sách dùng `default`
     # random : bốc ngẫu nhiên mỗi episode (dùng khi TRAIN)
-    mode: random   # random | fixed | native | per_ts  (random: model chạy được với mọi chu kỳ 80–160 s)
+    mode: native   # random | fixed | native | per_ts  (random: model chạy được với mọi chu kỳ 80–160 s)
     default: 120
     reference: 142             # C_ref, dùng cho discount SMDP và trọng số loss
     per_ts: {}                 # ví dụ {"A0": 90, "A1": 120}
@@ -306,6 +304,21 @@ environment:
   # translator (_get_green_time_from_ratio), so you can switch between them
   # without retraining the environment — only the policy head / distribution
   # changes.
+
+# ============================================
+# Inference controllers (scripts/run_inference.py --controller ai|mp|ft)
+# ============================================
+# Not used in training. CLI --mp-* options override these values.
+inference:
+  max_pressure:
+    cycling: linear            # linear: g ∝ P | exponential: g ∝ exp(P / mean P)
+    sat_flow: 1800             # veh/h/lane (constant factor of the pressure)
+    measure: occupancy         # occupancy | queue — E2 history metric, cycle-window mean
+    downstream: detectors      # detectors: E2 of the next signalised approach (deployable)
+                               # sumo: SUMO edge state after the exit (ideal sensing) | none
+    search_range_m: 800        # detectors: max distance from an exit to the next approach
+    downstream_range_m: 150    # sumo: length of the downstream stretch
+    max_delta_green: null      # e.g. 10: cap the per-cycle change of each green (s); null = off
 
 # ============================================
 # SUMO command line (§4.3) — shared by train, validation, eval, baseline and

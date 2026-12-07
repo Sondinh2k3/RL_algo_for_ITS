@@ -19,12 +19,11 @@ Author: Son Dinh
 Date: 2025
 """
 
-import os
 import sys
 import json
 import argparse
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 import numpy as np
 
@@ -41,10 +40,10 @@ from src.config import (
     get_env_config,
     get_reward_config,
     get_network_config,
-    is_local_gnn_enabled,
     build_cycle_override,
 )
 from src.environment.drl_algo.cycle_schedule import expected_decisions_per_agent
+from src.evaluation.scenario_eval import add_scenario_eval_args, grid_mode_requested, run_grid_and_save
 
 
 def evaluate_baseline(
@@ -59,6 +58,7 @@ def evaluate_baseline(
     cycle_default: Optional[int] = None,
     cycle_per_ts: Optional[str] = None,
     fixed_plan: Optional[str] = None,
+    grid_args=None,
 ):
     """
     Evaluate baseline (no AI) traffic signal control.
@@ -128,19 +128,14 @@ def evaluate_baseline(
     ts_ids = get_network_ts_ids(network_name)
     print(f"✓ Traffic signals: {len(ts_ids)} agents")
     
-    # Build additional SUMO command (SAME as training/eval_mgmq_ppo.py)
-    additional_sumo_cmd = (
-        "--step-length 1 "
-        "--lateral-resolution 0.5 "
-        "--ignore-route-errors "
-        "--tls.actuated.jam-threshold 30 "
-        "--no-internal-links true "
-        "--device.rerouting.adaptation-steps 18 "
-        "--device.rerouting.adaptation-interval 10"
-    )
+    # SUMO options from the YAML `sumo:` block (SAME builder as training / eval_mgmq_ppo.py)
+    from src.config import build_sumo_args, get_sumo_config, get_warmup_config
+
+    yaml_sumo_cfg = get_sumo_config(yaml_config)
+    additional_sumo_cmd = build_sumo_args(yaml_sumo_cfg, detector_file)
     if detector_file and Path(detector_file).exists():
-        additional_sumo_cmd = f"-a {detector_file} {additional_sumo_cmd}"
         print(f"✓ Detector file: {detector_file}")
+    print(f"✓ SUMO options: {additional_sumo_cmd} --time-to-teleport {yaml_sumo_cfg['time_to_teleport']}")
     
     # Print reward config
     print(f"✓ Reward Function: {yaml_reward_cfg['reward_fn']}")
@@ -160,8 +155,8 @@ def evaluate_baseline(
         "min_green": yaml_env_cfg["min_green"],
         "cycle_time": yaml_env_cfg["cycle_time"],
         "yellow_time": yaml_env_cfg["yellow_time"],
-        # Match training: time_to_teleport from config
-        "time_to_teleport": yaml_env_cfg.get("time_to_teleport", 500),
+        # Match training: time_to_teleport from the sumo block (else environment)
+        "time_to_teleport": yaml_sumo_cfg["time_to_teleport"],
         "single_agent": False,
         "window_size": yaml_mgmq_cfg.get("window_size", 1),
         "preprocessing_config": preprocessing_config,
@@ -189,6 +184,10 @@ def evaluate_baseline(
         "compat_legacy": yaml_env_cfg["compat_legacy"],
         "init_green": yaml_env_cfg["init_green"],
         "fixed_plan": fixed_plan or yaml_env_cfg.get("fixed_plan"),
+        # v2: evaluation warm-up (native programs) and full episodes, as for the AI.
+        "warmup": get_warmup_config(yaml_config),
+        "warmup_mode": "eval",
+        "gridlock_truncate": {"enabled": False},
     }
     
     cycle_cfg = env_config["cycle_config"]
@@ -199,6 +198,12 @@ def evaluate_baseline(
     print(f"✓ Expected decisions per agent per episode: ~{expected_steps:.1f}")
     print("")
     
+    # Multi-scenario grid: same scenarios / cycle sets / seeds / CSV columns as eval_mgmq_ppo.py
+    if grid_args is not None and grid_mode_requested(grid_args):
+        tag = f"fixed_time_{grid_args.scenario_split or 'ids'}"
+        return run_grid_and_save(grid_args, yaml_config, project_root, network_name, env_config,
+                                 lambda: (lambda obs: {}), "fixed_time", tag, ts_ids)
+
     # Create environment (SAME as eval_mgmq_ppo.py)
     env = SumoMultiAgentEnv(**env_config)
     
@@ -406,6 +411,7 @@ if __name__ == "__main__":
     parser.add_argument("--fixed-plan", type=str, default=None,
                         choices=["native", "scaled_native"],
                         help="Fixed-time plan: original program or original greens scaled to each cycle")
+    add_scenario_eval_args(parser)
     
     args = parser.parse_args()
     
@@ -421,5 +427,6 @@ if __name__ == "__main__":
         cycle_default=args.cycle_default,
         cycle_per_ts=args.cycle_per_ts,
         fixed_plan=args.fixed_plan,
+        grid_args=args,
     )
     

@@ -1,0 +1,5320 @@
+{
+  "network": "grid4x4",
+  "net_file": "grid4x4.net.xml",
+  "vtype_file": "grid4x4.rou.xml",
+  "vehicle_mix": {
+    "DEFAULT_BIKETYPE": 0.1,
+    "bus": 0.1,
+    "motorbike": 0.4,
+    "car": 0.3,
+    "truck": 0.1
+  },
+  "vehicle_mix_source": "vTypeDistribution 'td_0' of grid4x4.rou.xml",
+  "vclass_of_type": {
+    "DEFAULT_BIKETYPE": "bicycle",
+    "bus": "bus",
+    "motorbike": "motorcycle",
+    "car": "passenger",
+    "truck": "truck"
+  },
+  "tls": {
+    "A0": [
+      300.0,
+      300.0
+    ],
+    "A1": [
+      300.0,
+      600.0
+    ],
+    "A2": [
+      300.0,
+      900.0
+    ],
+    "A3": [
+      300.0,
+      1200.0
+    ],
+    "B0": [
+      600.0,
+      300.0
+    ],
+    "B1": [
+      600.0,
+      600.0
+    ],
+    "B2": [
+      600.0,
+      900.0
+    ],
+    "B3": [
+      600.0,
+      1200.0
+    ],
+    "C0": [
+      900.0,
+      300.0
+    ],
+    "C1": [
+      900.0,
+      600.0
+    ],
+    "C2": [
+      900.0,
+      900.0
+    ],
+    "C3": [
+      900.0,
+      1200.0
+    ],
+    "D0": [
+      1200.0,
+      300.0
+    ],
+    "D1": [
+      1200.0,
+      600.0
+    ],
+    "D2": [
+      1200.0,
+      900.0
+    ],
+    "D3": [
+      1200.0,
+      1200.0
+    ],
+    "J12": [
+      -488.51,
+      1246.63
+    ],
+    "J16": [
+      -304.47,
+      859.15
+    ],
+    "J24": [
+      214.75,
+      -258.25
+    ],
+    "J40": [
+      2095.94,
+      1577.84
+    ],
+    "J43": [
+      2355.44,
+      1068.37
+    ],
+    "J45": [
+      2451.89,
+      746.34
+    ],
+    "J5": [
+      914.26,
+      2125.56
+    ],
+    "J50": [
+      1639.36,
+      -269.68
+    ],
+    "J8": [
+      -183.07,
+      1821.43
+    ],
+    "clusterJ19_J60": [
+      -183.81,
+      1217.92
+    ],
+    "clusterJ21_J61": [
+      -373.2,
+      584.91
+    ],
+    "clusterJ28_J59": [
+      159.54,
+      1665.64
+    ],
+    "clusterJ29_J7": [
+      557.67,
+      2013.81
+    ],
+    "clusterJ31_J54": [
+      592.9,
+      -242.33
+    ],
+    "clusterJ34_J56": [
+      880.75,
+      -246.33
+    ],
+    "clusterJ36_J55": [
+      1188.56,
+      -264.57
+    ],
+    "clusterJ49_J57": [
+      2411.9,
+      315.26
+    ]
+  },
+  "center": [
+    785.75,
+    786.72
+  ],
+  "axis": {
+    "mode": "pca",
+    "angle_deg": 158.77,
+    "eigen_ratio": 1.572
+  },
+  "sources": [
+    {
+      "edge": "-E12",
+      "lanes": 3,
+      "node": "J9",
+      "xy": [
+        -37.96,
+        2169.26
+      ],
+      "dir": "N",
+      "group": "major",
+      "axis_angle_deg": 37.99,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E12",
+      "nearest_tls": "J8"
+    },
+    {
+      "edge": "-E14",
+      "lanes": 3,
+      "node": "J11",
+      "xy": [
+        -505.78,
+        1981.04
+      ],
+      "dir": "W",
+      "group": "major",
+      "axis_angle_deg": 21.53,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E14",
+      "nearest_tls": "J8"
+    },
+    {
+      "edge": "-E18",
+      "lanes": 3,
+      "node": "J14",
+      "xy": [
+        -661.13,
+        1243.32
+      ],
+      "dir": "W",
+      "group": "major",
+      "axis_angle_deg": 3.71,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E18",
+      "nearest_tls": "J12"
+    },
+    {
+      "edge": "-E28",
+      "lanes": 3,
+      "node": "J22",
+      "xy": [
+        -653.1,
+        396.38
+      ],
+      "dir": "W",
+      "group": "major",
+      "axis_angle_deg": 36.41,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E28",
+      "nearest_tls": "clusterJ21_J61"
+    },
+    {
+      "edge": "-E39.240",
+      "lanes": 3,
+      "node": "J33",
+      "xy": [
+        859.02,
+        -492.31
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 65.49,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E39.240",
+      "nearest_tls": "clusterJ34_J56"
+    },
+    {
+      "edge": "-E41.262",
+      "lanes": 3,
+      "node": "J35",
+      "xy": [
+        1180.62,
+        -479.73
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 51.45,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E41.262",
+      "nearest_tls": "clusterJ36_J55"
+    },
+    {
+      "edge": "-E44",
+      "lanes": 3,
+      "node": "J38",
+      "xy": [
+        38.01,
+        -586.55
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 82.66,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E44",
+      "nearest_tls": "J24"
+    },
+    {
+      "edge": "-E46",
+      "lanes": 3,
+      "node": "J39",
+      "xy": [
+        362.95,
+        -779.14
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 83.88,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E46",
+      "nearest_tls": "J24"
+    },
+    {
+      "edge": "-E50",
+      "lanes": 3,
+      "node": "J41",
+      "xy": [
+        2281.59,
+        1691.66
+      ],
+      "dir": "E",
+      "group": "minor",
+      "axis_angle_deg": 52.4,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E50",
+      "nearest_tls": "J40"
+    },
+    {
+      "edge": "-E54",
+      "lanes": 3,
+      "node": "J44",
+      "xy": [
+        2521.06,
+        1162.76
+      ],
+      "dir": "E",
+      "group": "major",
+      "axis_angle_deg": 33.46,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E54",
+      "nearest_tls": "J43"
+    },
+    {
+      "edge": "-E57",
+      "lanes": 3,
+      "node": "J46",
+      "xy": [
+        2676.9,
+        779.72
+      ],
+      "dir": "E",
+      "group": "major",
+      "axis_angle_deg": 21.02,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E57",
+      "nearest_tls": "J45"
+    },
+    {
+      "edge": "-E59.909",
+      "lanes": 3,
+      "node": "J48",
+      "xy": [
+        2687.2,
+        320.52
+      ],
+      "dir": "E",
+      "group": "major",
+      "axis_angle_deg": 7.45,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E59.909",
+      "nearest_tls": "clusterJ49_J57"
+    },
+    {
+      "edge": "-E62",
+      "lanes": 3,
+      "node": "J51",
+      "xy": [
+        1631.06,
+        -438.55
+      ],
+      "dir": "S",
+      "group": "major",
+      "axis_angle_deg": 34.17,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E62",
+      "nearest_tls": "J50"
+    },
+    {
+      "edge": "-E63",
+      "lanes": 3,
+      "node": "J52",
+      "xy": [
+        1647.82,
+        -165.02
+      ],
+      "dir": "S",
+      "group": "major",
+      "axis_angle_deg": 26.6,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E63",
+      "nearest_tls": "J50"
+    },
+    {
+      "edge": "E39",
+      "lanes": 3,
+      "node": "J32",
+      "xy": [
+        903.92,
+        -3.23
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 60.26,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E39",
+      "nearest_tls": "clusterJ34_J56"
+    },
+    {
+      "edge": "bottom2C0",
+      "lanes": 3,
+      "node": "bottom2",
+      "xy": [
+        900.0,
+        0.0
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 60.51,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "C0bottom2",
+      "nearest_tls": "C0"
+    }
+  ],
+  "destinations": [
+    {
+      "edge": "-E39",
+      "lanes": 3,
+      "node": "J32",
+      "xy": [
+        903.92,
+        -3.23
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 60.26,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "E39"
+    },
+    {
+      "edge": "C0bottom2",
+      "lanes": 3,
+      "node": "bottom2",
+      "xy": [
+        900.0,
+        0.0
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 60.51,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "bottom2C0"
+    },
+    {
+      "edge": "E12",
+      "lanes": 3,
+      "node": "J9",
+      "xy": [
+        -37.96,
+        2169.26
+      ],
+      "dir": "N",
+      "group": "major",
+      "axis_angle_deg": 37.99,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E12"
+    },
+    {
+      "edge": "E14",
+      "lanes": 3,
+      "node": "J11",
+      "xy": [
+        -505.78,
+        1981.04
+      ],
+      "dir": "W",
+      "group": "major",
+      "axis_angle_deg": 21.53,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E14"
+    },
+    {
+      "edge": "E18",
+      "lanes": 3,
+      "node": "J14",
+      "xy": [
+        -661.13,
+        1243.32
+      ],
+      "dir": "W",
+      "group": "major",
+      "axis_angle_deg": 3.71,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E18"
+    },
+    {
+      "edge": "E28",
+      "lanes": 3,
+      "node": "J22",
+      "xy": [
+        -653.1,
+        396.38
+      ],
+      "dir": "W",
+      "group": "major",
+      "axis_angle_deg": 36.41,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E28"
+    },
+    {
+      "edge": "E39.240",
+      "lanes": 3,
+      "node": "J33",
+      "xy": [
+        859.02,
+        -492.31
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 65.49,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E39.240"
+    },
+    {
+      "edge": "E41.262",
+      "lanes": 3,
+      "node": "J35",
+      "xy": [
+        1180.62,
+        -479.73
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 51.45,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E41.262"
+    },
+    {
+      "edge": "E44",
+      "lanes": 3,
+      "node": "J38",
+      "xy": [
+        38.01,
+        -586.55
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 82.66,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E44"
+    },
+    {
+      "edge": "E46",
+      "lanes": 3,
+      "node": "J39",
+      "xy": [
+        362.95,
+        -779.14
+      ],
+      "dir": "S",
+      "group": "minor",
+      "axis_angle_deg": 83.88,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E46"
+    },
+    {
+      "edge": "E50",
+      "lanes": 3,
+      "node": "J41",
+      "xy": [
+        2281.59,
+        1691.66
+      ],
+      "dir": "E",
+      "group": "minor",
+      "axis_angle_deg": 52.4,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E50"
+    },
+    {
+      "edge": "E54",
+      "lanes": 3,
+      "node": "J44",
+      "xy": [
+        2521.06,
+        1162.76
+      ],
+      "dir": "E",
+      "group": "major",
+      "axis_angle_deg": 33.46,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E54"
+    },
+    {
+      "edge": "E57",
+      "lanes": 3,
+      "node": "J46",
+      "xy": [
+        2676.9,
+        779.72
+      ],
+      "dir": "E",
+      "group": "major",
+      "axis_angle_deg": 21.02,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E57"
+    },
+    {
+      "edge": "E59.909",
+      "lanes": 3,
+      "node": "J48",
+      "xy": [
+        2687.2,
+        320.52
+      ],
+      "dir": "E",
+      "group": "major",
+      "axis_angle_deg": 7.45,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E59.909"
+    },
+    {
+      "edge": "E62",
+      "lanes": 3,
+      "node": "J51",
+      "xy": [
+        1631.06,
+        -438.55
+      ],
+      "dir": "S",
+      "group": "major",
+      "axis_angle_deg": 34.17,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E62"
+    },
+    {
+      "edge": "E63",
+      "lanes": 3,
+      "node": "J52",
+      "xy": [
+        1647.82,
+        -165.02
+      ],
+      "dir": "S",
+      "group": "major",
+      "axis_angle_deg": 26.6,
+      "allows": [
+        "bicycle",
+        "bus",
+        "motorcycle",
+        "passenger",
+        "truck"
+      ],
+      "reverse": "-E63"
+    }
+  ],
+  "dropped_edges": [],
+  "source_lanes_total": 48,
+  "detector_coverage": [
+    {
+      "tls": "A0",
+      "lane": "A1A0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A0",
+      "lane": "A1A0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A0",
+      "lane": "A1A0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A0",
+      "lane": "B0A0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A0",
+      "lane": "B0A0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A0",
+      "lane": "B0A0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A0",
+      "lane": "bottom0A0_0",
+      "lane_length": 284.9,
+      "detector_length": 60.0,
+      "coverage": 0.211
+    },
+    {
+      "tls": "A0",
+      "lane": "bottom0A0_1",
+      "lane_length": 284.9,
+      "detector_length": 60.0,
+      "coverage": 0.211
+    },
+    {
+      "tls": "A0",
+      "lane": "bottom0A0_2",
+      "lane_length": 284.9,
+      "detector_length": 60.0,
+      "coverage": 0.211
+    },
+    {
+      "tls": "A0",
+      "lane": "left0A0_0",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A0",
+      "lane": "left0A0_1",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A0",
+      "lane": "left0A0_2",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A1",
+      "lane": "A2A1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "A2A1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "A2A1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "B1A1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "B1A1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "B1A1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "A0A1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "A0A1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "A0A1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A1",
+      "lane": "left1A1_0",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A1",
+      "lane": "left1A1_1",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A1",
+      "lane": "left1A1_2",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A2",
+      "lane": "A3A2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "A3A2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "A3A2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "B2A2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "B2A2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "B2A2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "A1A2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "A1A2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "A1A2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A2",
+      "lane": "left2A2_0",
+      "lane_length": 285.8,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A2",
+      "lane": "left2A2_1",
+      "lane_length": 285.8,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A2",
+      "lane": "left2A2_2",
+      "lane_length": 285.8,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A3",
+      "lane": "top0A3_0",
+      "lane_length": 282.9,
+      "detector_length": 60.0,
+      "coverage": 0.212
+    },
+    {
+      "tls": "A3",
+      "lane": "top0A3_1",
+      "lane_length": 282.9,
+      "detector_length": 60.0,
+      "coverage": 0.212
+    },
+    {
+      "tls": "A3",
+      "lane": "top0A3_2",
+      "lane_length": 282.9,
+      "detector_length": 60.0,
+      "coverage": 0.212
+    },
+    {
+      "tls": "A3",
+      "lane": "B3A3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A3",
+      "lane": "B3A3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A3",
+      "lane": "B3A3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A3",
+      "lane": "A2A3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A3",
+      "lane": "A2A3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A3",
+      "lane": "A2A3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "A3",
+      "lane": "left3A3_0",
+      "lane_length": 285.9,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A3",
+      "lane": "left3A3_1",
+      "lane_length": 285.9,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "A3",
+      "lane": "left3A3_2",
+      "lane_length": 285.9,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "B0",
+      "lane": "B1B0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B0",
+      "lane": "B1B0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B0",
+      "lane": "B1B0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B0",
+      "lane": "C0B0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B0",
+      "lane": "C0B0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B0",
+      "lane": "C0B0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B0",
+      "lane": "bottom1B0_0",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "B0",
+      "lane": "bottom1B0_1",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "B0",
+      "lane": "bottom1B0_2",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "B0",
+      "lane": "A0B0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B0",
+      "lane": "A0B0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B0",
+      "lane": "A0B0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "B2B1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "B2B1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "B2B1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "C1B1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "C1B1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "C1B1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "B0B1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "B0B1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "B0B1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "A1B1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "A1B1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B1",
+      "lane": "A1B1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "B3B2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "B3B2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "B3B2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "C2B2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "C2B2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "C2B2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "B1B2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "B1B2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "B1B2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "A2B2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "A2B2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B2",
+      "lane": "A2B2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "top1B3_0",
+      "lane_length": 286.0,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "B3",
+      "lane": "top1B3_1",
+      "lane_length": 286.0,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "B3",
+      "lane": "top1B3_2",
+      "lane_length": 286.0,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "B3",
+      "lane": "C3B3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "C3B3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "C3B3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "B2B3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "B2B3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "B2B3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "A3B3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "A3B3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "B3",
+      "lane": "A3B3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "C1C0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "C1C0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "C1C0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "D0C0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "D0C0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "D0C0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "bottom2C0_0",
+      "lane_length": 286.4,
+      "detector_length": 60.0,
+      "coverage": 0.209
+    },
+    {
+      "tls": "C0",
+      "lane": "bottom2C0_1",
+      "lane_length": 286.4,
+      "detector_length": 60.0,
+      "coverage": 0.209
+    },
+    {
+      "tls": "C0",
+      "lane": "bottom2C0_2",
+      "lane_length": 286.4,
+      "detector_length": 60.0,
+      "coverage": 0.209
+    },
+    {
+      "tls": "C0",
+      "lane": "B0C0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "B0C0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C0",
+      "lane": "B0C0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "C2C1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "C2C1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "C2C1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "D1C1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "D1C1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "D1C1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "C0C1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "C0C1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "C0C1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "B1C1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "B1C1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C1",
+      "lane": "B1C1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "C3C2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "C3C2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "C3C2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "D2C2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "D2C2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "D2C2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "C1C2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "C1C2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "C1C2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "B2C2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "B2C2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C2",
+      "lane": "B2C2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "top2C3_0",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "C3",
+      "lane": "top2C3_1",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "C3",
+      "lane": "top2C3_2",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "C3",
+      "lane": "D3C3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "D3C3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "D3C3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "C2C3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "C2C3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "C2C3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "B3C3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "B3C3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "C3",
+      "lane": "B3C3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D0",
+      "lane": "D1D0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D0",
+      "lane": "D1D0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D0",
+      "lane": "D1D0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D0",
+      "lane": "right0D0_0",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D0",
+      "lane": "right0D0_1",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D0",
+      "lane": "right0D0_2",
+      "lane_length": 286.3,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D0",
+      "lane": "bottom3D0_0",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D0",
+      "lane": "bottom3D0_1",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D0",
+      "lane": "bottom3D0_2",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D0",
+      "lane": "C0D0_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D0",
+      "lane": "C0D0_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D0",
+      "lane": "C0D0_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "D2D1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "D2D1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "D2D1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "right1D1_0",
+      "lane_length": 285.7,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D1",
+      "lane": "right1D1_1",
+      "lane_length": 285.7,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D1",
+      "lane": "right1D1_2",
+      "lane_length": 285.7,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D1",
+      "lane": "D0D1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "D0D1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "D0D1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "C1D1_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "C1D1_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D1",
+      "lane": "C1D1_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "D3D2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "D3D2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "D3D2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "right2D2_0",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D2",
+      "lane": "right2D2_1",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D2",
+      "lane": "right2D2_2",
+      "lane_length": 286.2,
+      "detector_length": 60.0,
+      "coverage": 0.21
+    },
+    {
+      "tls": "D2",
+      "lane": "D1D2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "D1D2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "D1D2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "C2D2_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "C2D2_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D2",
+      "lane": "C2D2_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D3",
+      "lane": "top3D3_0",
+      "lane_length": 283.9,
+      "detector_length": 60.0,
+      "coverage": 0.211
+    },
+    {
+      "tls": "D3",
+      "lane": "top3D3_1",
+      "lane_length": 283.9,
+      "detector_length": 60.0,
+      "coverage": 0.211
+    },
+    {
+      "tls": "D3",
+      "lane": "top3D3_2",
+      "lane_length": 283.9,
+      "detector_length": 60.0,
+      "coverage": 0.211
+    },
+    {
+      "tls": "D3",
+      "lane": "right3D3_0",
+      "lane_length": 283.6,
+      "detector_length": 60.0,
+      "coverage": 0.212
+    },
+    {
+      "tls": "D3",
+      "lane": "right3D3_1",
+      "lane_length": 283.6,
+      "detector_length": 60.0,
+      "coverage": 0.212
+    },
+    {
+      "tls": "D3",
+      "lane": "right3D3_2",
+      "lane_length": 283.6,
+      "detector_length": 60.0,
+      "coverage": 0.212
+    },
+    {
+      "tls": "D3",
+      "lane": "D2D3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D3",
+      "lane": "D2D3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D3",
+      "lane": "D2D3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D3",
+      "lane": "C3D3_0",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D3",
+      "lane": "C3D3_1",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "D3",
+      "lane": "C3D3_2",
+      "lane_length": 272.8,
+      "detector_length": 60.0,
+      "coverage": 0.22
+    },
+    {
+      "tls": "J12",
+      "lane": "-E16_0",
+      "lane_length": 305.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "-E16_1",
+      "lane_length": 305.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "-E16_2",
+      "lane_length": 305.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "E15.181_0",
+      "lane_length": 272.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "E15.181_1",
+      "lane_length": 272.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "E15.181_2",
+      "lane_length": 272.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "-E19_0",
+      "lane_length": 281.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "-E19_1",
+      "lane_length": 281.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "-E19_2",
+      "lane_length": 281.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "-E18_0",
+      "lane_length": 158.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "-E18_1",
+      "lane_length": 158.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J12",
+      "lane": "-E18_2",
+      "lane_length": 158.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E24_0",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E24_1",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E24_2",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "E20_0",
+      "lane_length": 287.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "E20_1",
+      "lane_length": 287.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "E20_2",
+      "lane_length": 287.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E21_0",
+      "lane_length": 171.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E21_1",
+      "lane_length": 171.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E21_2",
+      "lane_length": 171.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E22_0",
+      "lane_length": 188.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E22_1",
+      "lane_length": 188.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J16",
+      "lane": "-E22_2",
+      "lane_length": 188.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "E31_0",
+      "lane_length": 253.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "E31_1",
+      "lane_length": 253.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "E31_2",
+      "lane_length": 253.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E34_0",
+      "lane_length": 240.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E34_1",
+      "lane_length": 240.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E34_2",
+      "lane_length": 240.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E32_0",
+      "lane_length": 257.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E32_1",
+      "lane_length": 257.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E32_2",
+      "lane_length": 257.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E33_0",
+      "lane_length": 269.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E33_1",
+      "lane_length": 269.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J24",
+      "lane": "-E33_2",
+      "lane_length": 269.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "-E50_0",
+      "lane_length": 204.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "-E50_1",
+      "lane_length": 204.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "-E50_2",
+      "lane_length": 204.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "-E52_0",
+      "lane_length": 543.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "-E52_1",
+      "lane_length": 543.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "-E52_2",
+      "lane_length": 543.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "E47_0",
+      "lane_length": 684.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "E47_1",
+      "lane_length": 684.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J40",
+      "lane": "E47_2",
+      "lane_length": 684.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "E52_0",
+      "lane_length": 543.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "E52_1",
+      "lane_length": 543.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "E52_2",
+      "lane_length": 543.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "-E54_0",
+      "lane_length": 176.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "-E54_1",
+      "lane_length": 176.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "-E54_2",
+      "lane_length": 176.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "-E55_0",
+      "lane_length": 304.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "-E55_1",
+      "lane_length": 304.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "-E55_2",
+      "lane_length": 304.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "E53_0",
+      "lane_length": 292.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "E53_1",
+      "lane_length": 292.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J43",
+      "lane": "E53_2",
+      "lane_length": 292.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "E55_0",
+      "lane_length": 304.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "E55_1",
+      "lane_length": 304.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "E55_2",
+      "lane_length": 304.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "-E57_0",
+      "lane_length": 215.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "-E57_1",
+      "lane_length": 215.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "-E57_2",
+      "lane_length": 215.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "-E60_0",
+      "lane_length": 401.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "-E60_1",
+      "lane_length": 401.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "-E60_2",
+      "lane_length": 401.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "E56.635_0",
+      "lane_length": 292.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "E56.635_1",
+      "lane_length": 292.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J45",
+      "lane": "E56.635_2",
+      "lane_length": 292.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E8_0",
+      "lane_length": 164.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E8_1",
+      "lane_length": 164.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E8_2",
+      "lane_length": 164.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E6_0",
+      "lane_length": 555.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E6_1",
+      "lane_length": 555.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E6_2",
+      "lane_length": 555.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "E5_0",
+      "lane_length": 608.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "E5_1",
+      "lane_length": 608.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "E5_2",
+      "lane_length": 608.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E10_0",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E10_1",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J5",
+      "lane": "-E10_2",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E63_0",
+      "lane_length": 90.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E63_1",
+      "lane_length": 90.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E63_2",
+      "lane_length": 90.9,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E64_0",
+      "lane_length": 596.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E64_1",
+      "lane_length": 596.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E64_2",
+      "lane_length": 596.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E62_0",
+      "lane_length": 155.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E62_1",
+      "lane_length": 155.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "-E62_2",
+      "lane_length": 155.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "E61_0",
+      "lane_length": 422.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "E61_1",
+      "lane_length": 422.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J50",
+      "lane": "E61_2",
+      "lane_length": 422.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E12_0",
+      "lane_length": 362.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E12_1",
+      "lane_length": 362.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E12_2",
+      "lane_length": 362.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "E11.252_0",
+      "lane_length": 342.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "E11.252_1",
+      "lane_length": 342.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "E11.252_2",
+      "lane_length": 342.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E13_0",
+      "lane_length": 176.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E13_1",
+      "lane_length": 176.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E13_2",
+      "lane_length": 176.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E14_0",
+      "lane_length": 345.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E14_1",
+      "lane_length": 345.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "J8",
+      "lane": "-E14_2",
+      "lane_length": 345.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "-E36_0",
+      "lane_length": 527.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "-E36_1",
+      "lane_length": 527.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "-E36_2",
+      "lane_length": 527.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "E15_0",
+      "lane_length": 166.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "E15_1",
+      "lane_length": 166.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "E15_2",
+      "lane_length": 166.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "E24_0",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "E24_1",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "E24_2",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "-E15.181_0",
+      "lane_length": 272.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "-E15.181_1",
+      "lane_length": 272.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ19_J60",
+      "lane": "-E15.181_2",
+      "lane_length": 272.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "E26_0",
+      "lane_length": 86.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "E26_1",
+      "lane_length": 86.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "E26_2",
+      "lane_length": 86.5,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "E25_0",
+      "lane_length": 360.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "E25_1",
+      "lane_length": 360.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "E25_2",
+      "lane_length": 360.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "-E30_0",
+      "lane_length": 269.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "-E30_1",
+      "lane_length": 269.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "-E30_2",
+      "lane_length": 269.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "-E25.370_0",
+      "lane_length": 84.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "-E25.370_1",
+      "lane_length": 84.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ21_J61",
+      "lane": "-E25.370_2",
+      "lane_length": 84.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "-E48_0",
+      "lane_length": 491.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "-E48_1",
+      "lane_length": 491.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "-E48_2",
+      "lane_length": 491.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "E36_0",
+      "lane_length": 527.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "E36_1",
+      "lane_length": 527.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "E36_2",
+      "lane_length": 527.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "-E11.252_0",
+      "lane_length": 342.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "-E11.252_1",
+      "lane_length": 342.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ28_J59",
+      "lane": "-E11.252_2",
+      "lane_length": 342.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "-E7.369_0",
+      "lane_length": 583.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "-E7.369_1",
+      "lane_length": 583.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "-E7.369_2",
+      "lane_length": 583.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "E10_0",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "E10_1",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "E10_2",
+      "lane_length": 342.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "-E7_0",
+      "lane_length": 492.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "-E7_1",
+      "lane_length": 492.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "-E7_2",
+      "lane_length": 492.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "E48_0",
+      "lane_length": 491.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "E48_1",
+      "lane_length": 491.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ29_J7",
+      "lane": "E48_2",
+      "lane_length": 491.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "E37_0",
+      "lane_length": 225.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "E37_1",
+      "lane_length": 225.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "E37_2",
+      "lane_length": 225.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "-E40_0",
+      "lane_length": 260.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "-E40_1",
+      "lane_length": 260.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "-E40_2",
+      "lane_length": 260.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "-E37.245_0",
+      "lane_length": 242.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "-E37.245_1",
+      "lane_length": 242.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "-E37.245_2",
+      "lane_length": 242.6,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "E38_0",
+      "lane_length": 106.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "E38_1",
+      "lane_length": 106.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ31_J54",
+      "lane": "E38_2",
+      "lane_length": 106.1,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "E39_0",
+      "lane_length": 233.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "E39_1",
+      "lane_length": 233.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "E39_2",
+      "lane_length": 233.8,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "-E42_0",
+      "lane_length": 280.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "-E42_1",
+      "lane_length": 280.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "-E42_2",
+      "lane_length": 280.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "-E39.240_0",
+      "lane_length": 229.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "-E39.240_1",
+      "lane_length": 229.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "-E39.240_2",
+      "lane_length": 229.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "E40_0",
+      "lane_length": 260.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "E40_1",
+      "lane_length": 260.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ34_J56",
+      "lane": "E40_2",
+      "lane_length": 260.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "E41_0",
+      "lane_length": 253.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "E41_1",
+      "lane_length": 253.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "E41_2",
+      "lane_length": 253.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "-E61_0",
+      "lane_length": 422.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "-E61_1",
+      "lane_length": 422.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "-E61_2",
+      "lane_length": 422.2,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "-E41.262_0",
+      "lane_length": 199.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "-E41.262_1",
+      "lane_length": 199.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "-E41.262_2",
+      "lane_length": 199.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "E42_0",
+      "lane_length": 280.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "E42_1",
+      "lane_length": 280.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ36_J55",
+      "lane": "E42_2",
+      "lane_length": 280.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "E60_0",
+      "lane_length": 401.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "E60_1",
+      "lane_length": 401.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "E60_2",
+      "lane_length": 401.3,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "-E59.909_0",
+      "lane_length": 257.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "-E59.909_1",
+      "lane_length": 257.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "-E59.909_2",
+      "lane_length": 257.7,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "-E65_0",
+      "lane_length": 600.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "-E65_1",
+      "lane_length": 600.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "-E65_2",
+      "lane_length": 600.0,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "E59_0",
+      "lane_length": 898.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "E59_1",
+      "lane_length": 898.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    },
+    {
+      "tls": "clusterJ49_J57",
+      "lane": "E59_2",
+      "lane_length": 898.4,
+      "detector_length": 0,
+      "coverage": 0.0
+    }
+  ],
+  "detector_coverage_summary": {
+    "lanes": 390,
+    "without_detector": 198,
+    "short": 192,
+    "coverage_mean": 0.107,
+    "coverage_min": 0.0
+  },
+  "detector_warnings": [
+    "A0 A1A0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A0 A1A0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A0 A1A0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A0 B0A0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A0 B0A0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A0 B0A0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A0 bottom0A0_0: E2 60 m < min(lane 285 m, 100 m)",
+    "A0 bottom0A0_1: E2 60 m < min(lane 285 m, 100 m)",
+    "A0 bottom0A0_2: E2 60 m < min(lane 285 m, 100 m)",
+    "A0 left0A0_0: E2 60 m < min(lane 286 m, 100 m)",
+    "A0 left0A0_1: E2 60 m < min(lane 286 m, 100 m)",
+    "A0 left0A0_2: E2 60 m < min(lane 286 m, 100 m)",
+    "A1 A2A1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 A2A1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 A2A1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 B1A1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 B1A1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 B1A1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 A0A1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 A0A1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 A0A1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A1 left1A1_0: E2 60 m < min(lane 286 m, 100 m)",
+    "A1 left1A1_1: E2 60 m < min(lane 286 m, 100 m)",
+    "A1 left1A1_2: E2 60 m < min(lane 286 m, 100 m)",
+    "A2 A3A2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 A3A2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 A3A2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 B2A2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 B2A2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 B2A2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 A1A2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 A1A2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 A1A2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A2 left2A2_0: E2 60 m < min(lane 286 m, 100 m)",
+    "A2 left2A2_1: E2 60 m < min(lane 286 m, 100 m)",
+    "A2 left2A2_2: E2 60 m < min(lane 286 m, 100 m)",
+    "A3 top0A3_0: E2 60 m < min(lane 283 m, 100 m)",
+    "A3 top0A3_1: E2 60 m < min(lane 283 m, 100 m)",
+    "A3 top0A3_2: E2 60 m < min(lane 283 m, 100 m)",
+    "A3 B3A3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A3 B3A3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A3 B3A3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A3 A2A3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "A3 A2A3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "A3 A2A3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "A3 left3A3_0: E2 60 m < min(lane 286 m, 100 m)",
+    "A3 left3A3_1: E2 60 m < min(lane 286 m, 100 m)",
+    "A3 left3A3_2: E2 60 m < min(lane 286 m, 100 m)",
+    "B0 B1B0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B0 B1B0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B0 B1B0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B0 C0B0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B0 C0B0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B0 C0B0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B0 bottom1B0_0: E2 60 m < min(lane 286 m, 100 m)",
+    "B0 bottom1B0_1: E2 60 m < min(lane 286 m, 100 m)",
+    "B0 bottom1B0_2: E2 60 m < min(lane 286 m, 100 m)",
+    "B0 A0B0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B0 A0B0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B0 A0B0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 B2B1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 B2B1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 B2B1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 C1B1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 C1B1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 C1B1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 B0B1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 B0B1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 B0B1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 A1B1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 A1B1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B1 A1B1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 B3B2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 B3B2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 B3B2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 C2B2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 C2B2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 C2B2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 B1B2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 B1B2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 B1B2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 A2B2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 A2B2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B2 A2B2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 top1B3_0: E2 60 m < min(lane 286 m, 100 m)",
+    "B3 top1B3_1: E2 60 m < min(lane 286 m, 100 m)",
+    "B3 top1B3_2: E2 60 m < min(lane 286 m, 100 m)",
+    "B3 C3B3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 C3B3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 C3B3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 B2B3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 B2B3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 B2B3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 A3B3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 A3B3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "B3 A3B3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 C1C0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 C1C0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 C1C0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 D0C0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 D0C0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 D0C0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 bottom2C0_0: E2 60 m < min(lane 286 m, 100 m)",
+    "C0 bottom2C0_1: E2 60 m < min(lane 286 m, 100 m)",
+    "C0 bottom2C0_2: E2 60 m < min(lane 286 m, 100 m)",
+    "C0 B0C0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 B0C0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C0 B0C0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 C2C1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 C2C1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 C2C1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 D1C1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 D1C1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 D1C1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 C0C1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 C0C1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 C0C1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 B1C1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 B1C1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C1 B1C1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 C3C2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 C3C2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 C3C2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 D2C2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 D2C2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 D2C2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 C1C2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 C1C2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 C1C2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 B2C2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 B2C2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C2 B2C2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 top2C3_0: E2 60 m < min(lane 286 m, 100 m)",
+    "C3 top2C3_1: E2 60 m < min(lane 286 m, 100 m)",
+    "C3 top2C3_2: E2 60 m < min(lane 286 m, 100 m)",
+    "C3 D3C3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 D3C3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 D3C3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 C2C3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 C2C3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 C2C3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 B3C3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 B3C3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "C3 B3C3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D0 D1D0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D0 D1D0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D0 D1D0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D0 right0D0_0: E2 60 m < min(lane 286 m, 100 m)",
+    "D0 right0D0_1: E2 60 m < min(lane 286 m, 100 m)",
+    "D0 right0D0_2: E2 60 m < min(lane 286 m, 100 m)",
+    "D0 bottom3D0_0: E2 60 m < min(lane 286 m, 100 m)",
+    "D0 bottom3D0_1: E2 60 m < min(lane 286 m, 100 m)",
+    "D0 bottom3D0_2: E2 60 m < min(lane 286 m, 100 m)",
+    "D0 C0D0_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D0 C0D0_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D0 C0D0_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 D2D1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 D2D1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 D2D1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 right1D1_0: E2 60 m < min(lane 286 m, 100 m)",
+    "D1 right1D1_1: E2 60 m < min(lane 286 m, 100 m)",
+    "D1 right1D1_2: E2 60 m < min(lane 286 m, 100 m)",
+    "D1 D0D1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 D0D1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 D0D1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 C1D1_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 C1D1_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D1 C1D1_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 D3D2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 D3D2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 D3D2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 right2D2_0: E2 60 m < min(lane 286 m, 100 m)",
+    "D2 right2D2_1: E2 60 m < min(lane 286 m, 100 m)",
+    "D2 right2D2_2: E2 60 m < min(lane 286 m, 100 m)",
+    "D2 D1D2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 D1D2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 D1D2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 C2D2_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 C2D2_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D2 C2D2_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D3 top3D3_0: E2 60 m < min(lane 284 m, 100 m)",
+    "D3 top3D3_1: E2 60 m < min(lane 284 m, 100 m)",
+    "D3 top3D3_2: E2 60 m < min(lane 284 m, 100 m)",
+    "D3 right3D3_0: E2 60 m < min(lane 284 m, 100 m)",
+    "D3 right3D3_1: E2 60 m < min(lane 284 m, 100 m)",
+    "D3 right3D3_2: E2 60 m < min(lane 284 m, 100 m)",
+    "D3 D2D3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D3 D2D3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D3 D2D3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "D3 C3D3_0: E2 60 m < min(lane 273 m, 100 m)",
+    "D3 C3D3_1: E2 60 m < min(lane 273 m, 100 m)",
+    "D3 C3D3_2: E2 60 m < min(lane 273 m, 100 m)",
+    "J12 -E16_0: no E2 detector",
+    "J12 -E16_1: no E2 detector",
+    "J12 -E16_2: no E2 detector",
+    "J12 E15.181_0: no E2 detector",
+    "J12 E15.181_1: no E2 detector",
+    "J12 E15.181_2: no E2 detector",
+    "J12 -E19_0: no E2 detector",
+    "J12 -E19_1: no E2 detector",
+    "J12 -E19_2: no E2 detector",
+    "J12 -E18_0: no E2 detector",
+    "J12 -E18_1: no E2 detector",
+    "J12 -E18_2: no E2 detector",
+    "J16 -E24_0: no E2 detector",
+    "J16 -E24_1: no E2 detector",
+    "J16 -E24_2: no E2 detector",
+    "J16 E20_0: no E2 detector",
+    "J16 E20_1: no E2 detector",
+    "J16 E20_2: no E2 detector",
+    "J16 -E21_0: no E2 detector",
+    "J16 -E21_1: no E2 detector",
+    "J16 -E21_2: no E2 detector",
+    "J16 -E22_0: no E2 detector",
+    "J16 -E22_1: no E2 detector",
+    "J16 -E22_2: no E2 detector",
+    "J24 E31_0: no E2 detector",
+    "J24 E31_1: no E2 detector",
+    "J24 E31_2: no E2 detector",
+    "J24 -E34_0: no E2 detector",
+    "J24 -E34_1: no E2 detector",
+    "J24 -E34_2: no E2 detector",
+    "J24 -E32_0: no E2 detector",
+    "J24 -E32_1: no E2 detector",
+    "J24 -E32_2: no E2 detector",
+    "J24 -E33_0: no E2 detector",
+    "J24 -E33_1: no E2 detector",
+    "J24 -E33_2: no E2 detector",
+    "J40 -E50_0: no E2 detector",
+    "J40 -E50_1: no E2 detector",
+    "J40 -E50_2: no E2 detector",
+    "J40 -E52_0: no E2 detector",
+    "J40 -E52_1: no E2 detector",
+    "J40 -E52_2: no E2 detector",
+    "J40 E47_0: no E2 detector",
+    "J40 E47_1: no E2 detector",
+    "J40 E47_2: no E2 detector",
+    "J43 E52_0: no E2 detector",
+    "J43 E52_1: no E2 detector",
+    "J43 E52_2: no E2 detector",
+    "J43 -E54_0: no E2 detector",
+    "J43 -E54_1: no E2 detector",
+    "J43 -E54_2: no E2 detector",
+    "J43 -E55_0: no E2 detector",
+    "J43 -E55_1: no E2 detector",
+    "J43 -E55_2: no E2 detector",
+    "J43 E53_0: no E2 detector",
+    "J43 E53_1: no E2 detector",
+    "J43 E53_2: no E2 detector",
+    "J45 E55_0: no E2 detector",
+    "J45 E55_1: no E2 detector",
+    "J45 E55_2: no E2 detector",
+    "J45 -E57_0: no E2 detector",
+    "J45 -E57_1: no E2 detector",
+    "J45 -E57_2: no E2 detector",
+    "J45 -E60_0: no E2 detector",
+    "J45 -E60_1: no E2 detector",
+    "J45 -E60_2: no E2 detector",
+    "J45 E56.635_0: no E2 detector",
+    "J45 E56.635_1: no E2 detector",
+    "J45 E56.635_2: no E2 detector",
+    "J5 -E8_0: no E2 detector",
+    "J5 -E8_1: no E2 detector",
+    "J5 -E8_2: no E2 detector",
+    "J5 -E6_0: no E2 detector",
+    "J5 -E6_1: no E2 detector",
+    "J5 -E6_2: no E2 detector",
+    "J5 E5_0: no E2 detector",
+    "J5 E5_1: no E2 detector",
+    "J5 E5_2: no E2 detector",
+    "J5 -E10_0: no E2 detector",
+    "J5 -E10_1: no E2 detector",
+    "J5 -E10_2: no E2 detector",
+    "J50 -E63_0: no E2 detector",
+    "J50 -E63_1: no E2 detector",
+    "J50 -E63_2: no E2 detector",
+    "J50 -E64_0: no E2 detector",
+    "J50 -E64_1: no E2 detector",
+    "J50 -E64_2: no E2 detector",
+    "J50 -E62_0: no E2 detector",
+    "J50 -E62_1: no E2 detector",
+    "J50 -E62_2: no E2 detector",
+    "J50 E61_0: no E2 detector",
+    "J50 E61_1: no E2 detector",
+    "J50 E61_2: no E2 detector",
+    "J8 -E12_0: no E2 detector",
+    "J8 -E12_1: no E2 detector",
+    "J8 -E12_2: no E2 detector",
+    "J8 E11.252_0: no E2 detector",
+    "J8 E11.252_1: no E2 detector",
+    "J8 E11.252_2: no E2 detector",
+    "J8 -E13_0: no E2 detector",
+    "J8 -E13_1: no E2 detector",
+    "J8 -E13_2: no E2 detector",
+    "J8 -E14_0: no E2 detector",
+    "J8 -E14_1: no E2 detector",
+    "J8 -E14_2: no E2 detector",
+    "clusterJ19_J60 -E36_0: no E2 detector",
+    "clusterJ19_J60 -E36_1: no E2 detector",
+    "clusterJ19_J60 -E36_2: no E2 detector",
+    "clusterJ19_J60 E15_0: no E2 detector",
+    "clusterJ19_J60 E15_1: no E2 detector",
+    "clusterJ19_J60 E15_2: no E2 detector",
+    "clusterJ19_J60 E24_0: no E2 detector",
+    "clusterJ19_J60 E24_1: no E2 detector",
+    "clusterJ19_J60 E24_2: no E2 detector",
+    "clusterJ19_J60 -E15.181_0: no E2 detector",
+    "clusterJ19_J60 -E15.181_1: no E2 detector",
+    "clusterJ19_J60 -E15.181_2: no E2 detector",
+    "clusterJ21_J61 E26_0: no E2 detector",
+    "clusterJ21_J61 E26_1: no E2 detector",
+    "clusterJ21_J61 E26_2: no E2 detector",
+    "clusterJ21_J61 E25_0: no E2 detector",
+    "clusterJ21_J61 E25_1: no E2 detector",
+    "clusterJ21_J61 E25_2: no E2 detector",
+    "clusterJ21_J61 -E30_0: no E2 detector",
+    "clusterJ21_J61 -E30_1: no E2 detector",
+    "clusterJ21_J61 -E30_2: no E2 detector",
+    "clusterJ21_J61 -E25.370_0: no E2 detector",
+    "clusterJ21_J61 -E25.370_1: no E2 detector",
+    "clusterJ21_J61 -E25.370_2: no E2 detector",
+    "clusterJ28_J59 -E48_0: no E2 detector",
+    "clusterJ28_J59 -E48_1: no E2 detector",
+    "clusterJ28_J59 -E48_2: no E2 detector",
+    "clusterJ28_J59 E36_0: no E2 detector",
+    "clusterJ28_J59 E36_1: no E2 detector",
+    "clusterJ28_J59 E36_2: no E2 detector",
+    "clusterJ28_J59 -E11.252_0: no E2 detector",
+    "clusterJ28_J59 -E11.252_1: no E2 detector",
+    "clusterJ28_J59 -E11.252_2: no E2 detector",
+    "clusterJ29_J7 -E7.369_0: no E2 detector",
+    "clusterJ29_J7 -E7.369_1: no E2 detector",
+    "clusterJ29_J7 -E7.369_2: no E2 detector",
+    "clusterJ29_J7 E10_0: no E2 detector",
+    "clusterJ29_J7 E10_1: no E2 detector",
+    "clusterJ29_J7 E10_2: no E2 detector",
+    "clusterJ29_J7 -E7_0: no E2 detector",
+    "clusterJ29_J7 -E7_1: no E2 detector",
+    "clusterJ29_J7 -E7_2: no E2 detector",
+    "clusterJ29_J7 E48_0: no E2 detector",
+    "clusterJ29_J7 E48_1: no E2 detector",
+    "clusterJ29_J7 E48_2: no E2 detector",
+    "clusterJ31_J54 E37_0: no E2 detector",
+    "clusterJ31_J54 E37_1: no E2 detector",
+    "clusterJ31_J54 E37_2: no E2 detector",
+    "clusterJ31_J54 -E40_0: no E2 detector",
+    "clusterJ31_J54 -E40_1: no E2 detector",
+    "clusterJ31_J54 -E40_2: no E2 detector",
+    "clusterJ31_J54 -E37.245_0: no E2 detector",
+    "clusterJ31_J54 -E37.245_1: no E2 detector",
+    "clusterJ31_J54 -E37.245_2: no E2 detector",
+    "clusterJ31_J54 E38_0: no E2 detector",
+    "clusterJ31_J54 E38_1: no E2 detector",
+    "clusterJ31_J54 E38_2: no E2 detector",
+    "clusterJ34_J56 E39_0: no E2 detector",
+    "clusterJ34_J56 E39_1: no E2 detector",
+    "clusterJ34_J56 E39_2: no E2 detector",
+    "clusterJ34_J56 -E42_0: no E2 detector",
+    "clusterJ34_J56 -E42_1: no E2 detector",
+    "clusterJ34_J56 -E42_2: no E2 detector",
+    "clusterJ34_J56 -E39.240_0: no E2 detector",
+    "clusterJ34_J56 -E39.240_1: no E2 detector",
+    "clusterJ34_J56 -E39.240_2: no E2 detector",
+    "clusterJ34_J56 E40_0: no E2 detector",
+    "clusterJ34_J56 E40_1: no E2 detector",
+    "clusterJ34_J56 E40_2: no E2 detector",
+    "clusterJ36_J55 E41_0: no E2 detector",
+    "clusterJ36_J55 E41_1: no E2 detector",
+    "clusterJ36_J55 E41_2: no E2 detector",
+    "clusterJ36_J55 -E61_0: no E2 detector",
+    "clusterJ36_J55 -E61_1: no E2 detector",
+    "clusterJ36_J55 -E61_2: no E2 detector",
+    "clusterJ36_J55 -E41.262_0: no E2 detector",
+    "clusterJ36_J55 -E41.262_1: no E2 detector",
+    "clusterJ36_J55 -E41.262_2: no E2 detector",
+    "clusterJ36_J55 E42_0: no E2 detector",
+    "clusterJ36_J55 E42_1: no E2 detector",
+    "clusterJ36_J55 E42_2: no E2 detector",
+    "clusterJ49_J57 E60_0: no E2 detector",
+    "clusterJ49_J57 E60_1: no E2 detector",
+    "clusterJ49_J57 E60_2: no E2 detector",
+    "clusterJ49_J57 -E59.909_0: no E2 detector",
+    "clusterJ49_J57 -E59.909_1: no E2 detector",
+    "clusterJ49_J57 -E59.909_2: no E2 detector",
+    "clusterJ49_J57 -E65_0: no E2 detector",
+    "clusterJ49_J57 -E65_1: no E2 detector",
+    "clusterJ49_J57 -E65_2: no E2 detector",
+    "clusterJ49_J57 E59_0: no E2 detector",
+    "clusterJ49_J57 E59_1: no E2 detector",
+    "clusterJ49_J57 E59_2: no E2 detector"
+  ],
+  "reachable": {
+    "bicycle": {
+      "-E12": [
+        "-E39",
+        "C0bottom2",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E14": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E18": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E28": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E39.240": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E41.262": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E44": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E46": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E50": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E54": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E57": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E59.909": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E62",
+        "E63"
+      ],
+      "-E62": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E63"
+      ],
+      "-E63": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62"
+      ],
+      "E39": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "bottom2C0": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ]
+    },
+    "bus": {
+      "-E12": [
+        "-E39",
+        "C0bottom2",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E14": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E18": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E28": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E39.240": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E41.262": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E44": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E46": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E50": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E54": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E57": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E59.909": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E62",
+        "E63"
+      ],
+      "-E62": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E63"
+      ],
+      "-E63": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62"
+      ],
+      "E39": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "bottom2C0": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ]
+    },
+    "motorcycle": {
+      "-E12": [
+        "-E39",
+        "C0bottom2",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E14": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E18": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E28": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E39.240": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E41.262": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E44": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E46": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E50": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E54": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E57": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E59.909": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E62",
+        "E63"
+      ],
+      "-E62": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E63"
+      ],
+      "-E63": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62"
+      ],
+      "E39": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "bottom2C0": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ]
+    },
+    "passenger": {
+      "-E12": [
+        "-E39",
+        "C0bottom2",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E14": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E18": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E28": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E39.240": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E41.262": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E44": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E46": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E50": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E54": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E57": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E59.909": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E62",
+        "E63"
+      ],
+      "-E62": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E63"
+      ],
+      "-E63": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62"
+      ],
+      "E39": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "bottom2C0": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ]
+    },
+    "truck": {
+      "-E12": [
+        "-E39",
+        "C0bottom2",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E14": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E18": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E28": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E39.240": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E41.262": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E44": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E46": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E50": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E54": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E57": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "-E59.909": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E62",
+        "E63"
+      ],
+      "-E62": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E63"
+      ],
+      "-E63": [
+        "-E39",
+        "C0bottom2",
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62"
+      ],
+      "E39": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ],
+      "bottom2C0": [
+        "E12",
+        "E14",
+        "E18",
+        "E28",
+        "E39.240",
+        "E41.262",
+        "E44",
+        "E46",
+        "E50",
+        "E54",
+        "E57",
+        "E59.909",
+        "E62",
+        "E63"
+      ]
+    }
+  },
+  "input_hash": "c86c5597e8aa7a686b9d64465a4262e4461639e5045667abaa4834e18859c5cd",
+  "generated_at": "2026-12-01T20:29:07"
+}
