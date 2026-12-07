@@ -39,12 +39,6 @@ class IntersectionStandardizer:
     """
     
     # Direction angle ranges (degrees, based on vector pointing INTO junction)
-    DIRECTION_RANGES = {
-        'N': (225, 315),
-        'E': (135, 225),
-        'S': (45, 135),
-        'W': None,  # 315-360 and 0-45 (wraps around)
-    }
 
     def __init__(self, junction_id: str, data_provider: Any = None):
         """Initialize GPI module for a junction.
@@ -250,15 +244,6 @@ class IntersectionStandardizer:
             for d in ['N', 'E', 'S', 'W']
         ], dtype=np.float32)
 
-    def get_standardized_edges(self) -> List[Optional[str]]:
-        """Get edges in standard order [N, E, S, W].
-        
-        Returns:
-            List of edge IDs in order [N, E, S, W], None for missing
-        """
-        mapping = self.map_intersection()
-        return [mapping['N'], mapping['E'], mapping['S'], mapping['W']]
-
     def get_edge_direction(self, edge_id: str) -> Optional[str]:
         """Get the cardinal direction assigned to an edge.
         
@@ -273,18 +258,6 @@ class IntersectionStandardizer:
             if edge == edge_id:
                 return direction
         return None
-
-    def get_direction_edge(self, direction: str) -> Optional[str]:
-        """Get the edge assigned to a cardinal direction.
-        
-        Args:
-            direction: Direction string ('N', 'E', 'S', 'W')
-            
-        Returns:
-            Edge ID or None if direction has no approach
-        """
-        mapping = self.map_intersection()
-        return mapping.get(direction.upper())
 
     def reset(self):
         """Clear cached mappings (e.g., for new simulation)."""
@@ -315,23 +288,6 @@ class IntersectionStandardizer:
                 result[direction] = []
         
         return result
-
-    def export_config(self) -> Dict[str, Any]:
-        """Export standardization configuration as a dictionary.
-        
-        This can be saved to JSON and loaded later for training,
-        avoiding the need to re-run standardization.
-        
-        Returns:
-            Dict with direction mappings and observation mask
-        """
-        return {
-            "junction_id": self.junction_id,
-            "direction_map": self.map_intersection(),
-            "lanes_by_direction": self.get_lanes_by_direction(),
-            "observation_mask": self.get_observation_mask().tolist(),
-            "edge_angles": {k: float(v) for k, v in self._edge_angles.items()},
-        }
 
     def __repr__(self) -> str:
         mapping = self.map_intersection()

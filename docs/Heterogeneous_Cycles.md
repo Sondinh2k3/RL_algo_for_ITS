@@ -103,7 +103,7 @@ Metric `raw_reward_time_weighted = Σ(r · C_i) / num_seconds / N_agents` so sá
 
 ```bash
 # Train (random cycles theo YAML); --num-seconds để smoke test nhanh
-python scripts/train_mgmq_ppo.py --network leductho --iterations 1 --workers 1 --num-seconds 900
+python scripts/train.py --network leductho --iterations 1 --workers 1 --num-seconds 900
 
 # Eval ở chu kỳ do người dùng chọn
 python scripts/eval_mgmq_ppo.py --checkpoint <ckpt> --network leductho --cycle-mode fixed --cycle-default 120

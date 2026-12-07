@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable, Dict
 
-import numpy as np
 
 if TYPE_CHECKING:
     from .traffic_signal import TrafficSignal
@@ -169,7 +168,3 @@ def get_reward_fn(name: str) -> Callable[["TrafficSignal"], float]:
         )
     return REWARD_REGISTRY[name]
 
-
-def register_reward_fn(name: str, fn: Callable[["TrafficSignal"], float]) -> None:
-    """Register a custom reward function."""
-    REWARD_REGISTRY[name] = fn

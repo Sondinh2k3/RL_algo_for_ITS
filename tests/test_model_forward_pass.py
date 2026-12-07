@@ -80,7 +80,7 @@ class TestMGMQTorchModel:
     
     def test_model_output_for_masked_softmax(self):
         """Model should output 2*action_dim for MaskedSoftmax distribution."""
-        from gymnasium.spaces import Box, Dict
+        from gymnasium.spaces import Box
         from src.models.mgmq_model import MGMQTorchModel
         
         # Create observation and action spaces

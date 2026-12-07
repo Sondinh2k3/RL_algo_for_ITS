@@ -139,12 +139,6 @@ class PhaseStandardizer:
     }
     
     # Standard 2-phase pattern (simpler intersections - fallback)
-    STANDARD_PHASES_2 = {
-        0: {MovementType.NORTH_THROUGH, MovementType.SOUTH_THROUGH,
-            MovementType.NORTH_LEFT, MovementType.SOUTH_LEFT},        # All NS
-        1: {MovementType.EAST_THROUGH, MovementType.WEST_THROUGH,
-            MovementType.EAST_LEFT, MovementType.WEST_LEFT},          # All EW
-    }
 
     def __init__(
         self, 
@@ -585,70 +579,6 @@ class PhaseStandardizer:
                 if std_idx not in self.standard_to_actual:
                     self.standard_to_actual[std_idx] = i
 
-    def get_phase_demand_features(
-        self, 
-        density_by_direction: Dict[str, float],
-        queue_by_direction: Dict[str, float]
-    ) -> np.ndarray:
-        """Compute standardized phase-based demand features.
-        
-        This creates a fixed-size feature vector representing traffic demand
-        for each of the 8 standard phases, enabling shared policy learning.
-        
-        Args:
-            density_by_direction: Traffic density per direction {N/E/S/W: value}
-            queue_by_direction: Queue length per direction {N/E/S/W: value}
-            
-        Returns:
-            Feature vector [phase_0_demand, ..., phase_7_demand] for density,
-            then [phase_0_queue, ..., phase_7_queue] for queue
-            Total: 16 values (8 phases * 2 metrics)
-        """
-        # Aggregate demand by standard phase
-        num_standard_phases = self.NUM_STANDARD_PHASES  # 8 phases
-        demands = np.zeros(num_standard_phases * 2)  # density + queue per phase
-        
-        direction_to_demand = {
-            'N': (density_by_direction.get('N', 0), queue_by_direction.get('N', 0)),
-            'S': (density_by_direction.get('S', 0), queue_by_direction.get('S', 0)),
-            'E': (density_by_direction.get('E', 0), queue_by_direction.get('E', 0)),
-            'W': (density_by_direction.get('W', 0), queue_by_direction.get('W', 0)),
-        }
-        
-        # Phase 0 (A): NS Through - average of N and S through traffic
-        demands[0] = (direction_to_demand['N'][0] + direction_to_demand['S'][0]) / 2
-        demands[8] = (direction_to_demand['N'][1] + direction_to_demand['S'][1]) / 2
-        
-        # Phase 1 (B): EW Through - average of E and W through traffic
-        demands[1] = (direction_to_demand['E'][0] + direction_to_demand['W'][0]) / 2
-        demands[9] = (direction_to_demand['E'][1] + direction_to_demand['W'][1]) / 2
-        
-        # Phase 2 (C): NS Left - estimate as portion of NS demand (typically ~30%)
-        demands[2] = demands[0] * 0.3
-        demands[10] = demands[8] * 0.3
-        
-        # Phase 3 (D): EW Left - estimate as portion of EW demand
-        demands[3] = demands[1] * 0.3
-        demands[11] = demands[9] * 0.3
-        
-        # Phase 4 (E): North Green - all North movements
-        demands[4] = direction_to_demand['N'][0]
-        demands[12] = direction_to_demand['N'][1]
-        
-        # Phase 5 (F): South Green - all South movements
-        demands[5] = direction_to_demand['S'][0]
-        demands[13] = direction_to_demand['S'][1]
-        
-        # Phase 6 (G): East Green - all East movements
-        demands[6] = direction_to_demand['E'][0]
-        demands[14] = direction_to_demand['E'][1]
-        
-        # Phase 7 (H): West Green - all West movements
-        demands[7] = direction_to_demand['W'][0]
-        demands[15] = direction_to_demand['W'][1]
-        
-        return demands.astype(np.float32)
-
     def standardize_action(self, action: np.ndarray) -> np.ndarray:
         """Convert standard action to actual phase durations.
         
@@ -685,28 +615,6 @@ class PhaseStandardizer:
         # mapped to the same standard phase.
         
         return actual_action
-
-    def get_movement_mask(self) -> np.ndarray:
-        """Get binary mask indicating which standard movements exist.
-        
-        Returns:
-            Binary array for 8 standard movements (4 through + 4 left)
-        """
-        all_movements = set()
-        for phase in self.phases:
-            all_movements.update(phase.movements)
-        
-        standard_movements = [
-            MovementType.NORTH_THROUGH, MovementType.SOUTH_THROUGH,
-            MovementType.EAST_THROUGH, MovementType.WEST_THROUGH,
-            MovementType.NORTH_LEFT, MovementType.SOUTH_LEFT,
-            MovementType.EAST_LEFT, MovementType.WEST_LEFT,
-        ]
-        
-        return np.array([
-            1 if m in all_movements else 0
-            for m in standard_movements
-        ], dtype=np.float32)
 
     def get_phase_mask(self) -> np.ndarray:
         """Get mask indicating which standard phases are available/valid.

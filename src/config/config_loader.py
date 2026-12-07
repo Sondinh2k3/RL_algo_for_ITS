@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
-from src.environment.drl_algo.cycle_schedule import (
+from src.environment.cycle_schedule import (
     normalize_cycle_config,
     validate_cycle_config,
 )
@@ -507,10 +507,10 @@ def fraction_schedule_to_timesteps(schedule: Optional[List], total_timesteps: in
 SCENARIO_SAMPLING_MODES = ("uniform", "by_family", "round_robin", "by_regime", "plr")
 SUMO_SEED_MODES = ("per_episode", "fixed", "random")
 SCENARIO_GROUP_KEYS = ("none", "level", "regime")
-VAL_MODES = ("rotating", "full", "legacy")
+VAL_MODES = ("rotating", "full")
 
 VAL_DEFAULTS: Dict[str, Any] = {
-    "mode": "rotating",             # rotating | full | legacy
+    "mode": "rotating",             # rotating | full
     "runs_per_eval": 16,            # stratified runs per eval in rotating mode (4/regime)
     "window": 3,                    # rolling window of recent evals for selection_score
     "seeds": 3,                     # fixed SUMO seed count (3 -> [42, 43, 44]) or explicit list
@@ -521,7 +521,7 @@ VAL_DEFAULTS: Dict[str, Any] = {
 
 SCENARIO_DEFAULTS: Dict[str, Any] = {
     "enabled": False,
-    "manifest": "scenarios/manifest.json",
+    "manifest": "scenarios_v2/manifest.json",
     "vtype_files": None,            # default: [<network>.rou.xml]
     "train_split": "train",
     "val_split": "val",
@@ -535,11 +535,9 @@ SCENARIO_DEFAULTS: Dict[str, Any] = {
     "val_workers": None,            # None → every training worker
     "val": dict(VAL_DEFAULTS),      # rotating/full validation & baseline cache settings
     "log": True,                    # print one "[Scenario] ..." line per episode
-    # v2 (scenario pipeline v2, HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md §3)
+    # v2 (scenario pipeline v2, docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md §3)
     "regime_weights": {"free": 0.15, "moderate": 0.30, "heavy": 0.35, "oversat": 0.20},
     "plr": {"lambda_stale": 0.3, "beta": 0.3, "regime_floor": 0.10, "history": 16},
-    "val_seeds": None,              # legacy: None → the seeds stored in the manifest (ft_by_seed)
-    "val_ids": None,                # legacy: None → every passed scenario of val_split; else only these ids
 }
 
 
@@ -622,8 +620,7 @@ def get_scenario_config(config: Dict[str, Any], project_root: Optional[Path] = N
     if not manifest.exists():
         raise FileNotFoundError(
             f"Scenario manifest not found: {manifest}. Generate it with "
-            f"`python scripts/build_scenarios.py --network {net_cfg['network_name']}` (v2) or "
-            f"`python scripts/generate_scenarios.py --network {net_cfg['network_name']}` (v1) "
+            f"`python scripts/build_scenarios.py --network {net_cfg['network_name']}` "
             f"or set network.scenarios.enabled: false."
         )
     cfg["manifest"] = str(manifest)
@@ -657,20 +654,11 @@ def _pool_entry(rec: Dict[str, Any], base_dir: Path, manifest: Dict[str, Any]) -
                 f"Scenario {rec.get('split')}/{rec['id']}: file {fp} listed in the manifest does not exist"
             )
         abs_files.append(str(fp))
-    validation = rec.get("validation") or {}
-    v2 = int(manifest.get("schema_version") or 1) >= 2
-    if v2:
-        regime_actual = rec.get("regime_actual") or regime_from_level(rec.get("rho"))
-        ft_by_seed = [dict(x) for x in (rec.get("ft_by_seed") or [])]
-        first = ft_by_seed[0] if ft_by_seed else {}
-        ft_rtw = first.get("rtw", validation.get("ft_rtw"))
-        ft_seed = first.get("seed", rec.get("ft_sumo_seed", manifest.get("ft_sumo_seed")))
-    else:
-        # v1 manifest: no regime label; derive it from the demand level (≈ ρ, L_max = 1).
-        regime_actual = rec.get("regime_actual") or regime_from_level(rec.get("level"))
-        ft_rtw = validation.get("ft_raw_reward_tw")
-        ft_seed = rec.get("ft_sumo_seed", manifest.get("ft_sumo_seed"))
-        ft_by_seed = [{"seed": ft_seed, "rtw": ft_rtw}] if ft_rtw is not None and ft_seed is not None else []
+    regime_actual = rec.get("regime_actual") or regime_from_level(rec.get("rho"))
+    ft_by_seed = [dict(x) for x in (rec.get("ft_by_seed") or [])]
+    first = ft_by_seed[0] if ft_by_seed else {}
+    ft_rtw = first.get("rtw")
+    ft_seed = first.get("seed", rec.get("ft_sumo_seed", manifest.get("ft_sumo_seed")))
     meta = {
         "split": rec.get("split"),
         "level": rec.get("level", rec.get("rho")),
@@ -698,7 +686,7 @@ REGIME_RHO_EDGES = (0.55, 0.85, 1.05)  # free < 0.55 ≤ moderate < 0.85 ≤ hea
 
 
 def regime_from_level(level: Any) -> Optional[str]:
-    """Regime of a v1 scenario from its demand level (multiple of a base flow ≈ capacity)."""
+    """Regime from a demand ratio ρ (≈ demand / capacity) when the manifest has no label."""
     if level is None:
         return None
     x = float(level)
@@ -709,11 +697,9 @@ def regime_from_level(level: Any) -> Optional[str]:
     return names[-1]
 
 
-def scenario_usable(rec: Dict[str, Any], manifest: Dict[str, Any]) -> bool:
-    """v2: ``status == "ok"``; v1: ``validation.passed``."""
-    if int(manifest.get("schema_version") or 1) >= 2:
-        return rec.get("status") == "ok"
-    return bool((rec.get("validation") or {}).get("passed", False))
+def scenario_usable(rec: Dict[str, Any]) -> bool:
+    """A scenario is usable when the build pipeline marked it ``status == "ok"``."""
+    return rec.get("status") == "ok"
 
 
 def load_scenario_pool(
@@ -724,7 +710,7 @@ def load_scenario_pool(
 ) -> List[Dict[str, Any]]:
     """Scenarios of ``split`` (``"all"`` for every split) as JSON-serialisable pool entries.
 
-    Only ``validation.passed == true`` entries are kept unless ``include_failed``.
+    Only ``status == "ok"`` entries are kept unless ``include_failed``.
     ``ids`` restricts the pool to these scenario ids (error if one is unknown).
     """
     manifest = load_scenario_manifest(scenario_cfg["manifest"])
@@ -735,7 +721,7 @@ def load_scenario_pool(
             continue
         if ids is not None and rec["id"] not in ids:
             continue
-        passed = scenario_usable(rec, manifest)
+        passed = scenario_usable(rec)
         if not passed and not include_failed:
             skipped.append(rec["id"])
             continue
@@ -745,7 +731,7 @@ def load_scenario_pool(
         if missing:
             raise ValueError(f"Unknown or not-passed scenario ids in split {split!r}: {missing}")
     if skipped:
-        print(f"[scenarios] {len(skipped)} scenario(s) of split {split!r} skipped (not usable: v1 validation.passed=false / v2 status!=ok)")
+        print(f"[scenarios] {len(skipped)} scenario(s) of split {split!r} skipped (status != ok)")
     if not pool:
         raise ValueError(f"No usable scenario in split {split!r} of {scenario_cfg['manifest']}")
     return pool
@@ -803,34 +789,6 @@ def load_base_scenario(scenario_cfg: Dict[str, Any]) -> Optional[Dict[str, Any]]
     return _pool_entry(rec, base_dir, manifest)
 
 
-def get_manifest_ft_signature(scenario_cfg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    return load_scenario_manifest(scenario_cfg["manifest"]).get("ft_reward_config")
-
-
-def check_ft_signature(scenario_cfg: Dict[str, Any], env_config: Dict[str, Any]) -> List[str]:
-    """Differences between the config the manifest's ft rewards were computed with and ``env_config``."""
-    sig = get_manifest_ft_signature(scenario_cfg) or {}
-    diffs = []
-    # num_seconds is not compared: validation always runs the manifest's episode length.
-    for key, env_key in (("reward_fn", "reward_fn"), ("reward_weights", "reward_weights"),
-                         ("time_to_teleport", "time_to_teleport")):
-        if key not in sig:
-            continue
-        a, b = sig[key], env_config.get(env_key)
-        if isinstance(a, (list, tuple)) or isinstance(b, (list, tuple)):
-            a = [x for x in (a or [])] if not isinstance(a, str) else [a]
-            b = [x for x in (b or [])] if not isinstance(b, str) else [b]
-            same = len(a) == len(b) and all(
-                (abs(float(x) - float(y)) < 1e-9) if isinstance(x, (int, float)) else x == y
-                for x, y in zip(a, b)
-            )
-        else:
-            same = a == b
-        if not same:
-            diffs.append(f"{key}: manifest={sig[key]!r} vs run={env_config.get(env_key)!r}")
-    return diffs
-
-
 def summarize_pool(pool: List[Dict[str, Any]]) -> Dict[str, int]:
     """``{family_axis_value: count}`` for printing (levels, profiles, skews)."""
     out: Dict[str, int] = {}
@@ -855,19 +813,6 @@ def is_local_gnn_enabled(config: Dict[str, Any]) -> bool:
         True if local GNN is enabled
     """
     return config.get("mgmq", {}).get("local_gnn", {}).get("enabled", False)
-
-
-def get_history_length(config: Dict[str, Any]) -> int:
-    """
-    Get history length (window size) from config.
-    
-    Args:
-        config: Full configuration dictionary from model_config.yml
-        
-    Returns:
-        History length value
-    """
-    return config.get("mgmq", {}).get("history_length", 4)
 
 
 def load_training_config(checkpoint_path: str) -> Optional[Dict[str, Any]]:

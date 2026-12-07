@@ -29,8 +29,8 @@ python scripts/run_inference.py --controller ai,mp,ft --checkpoint $CK \
 #   eval_results/test_ai_vs_fixed_time.md, eval_results/test_max_pressure_vs_fixed_time.md
 ```
 
-Chế độ grid (`--scenario-split` / `--scenario-ids`) dùng chung các tuỳ chọn với `eval_mgmq_ppo.py`, nên CSV ra cùng định dạng và đưa thẳng vào `tools/compare_evals.py` được. Ví dụ so sánh AI với MP:
-`python tools/compare_evals.py --ai eval_results/test_ai.csv --baseline eval_results/test_max_pressure.csv`.
+Chế độ grid (`--scenario-split` / `--scenario-ids`) dùng chung các tuỳ chọn với `eval_mgmq_ppo.py`, nên CSV ra cùng định dạng và đưa thẳng vào `scripts/compare_evals.py` được. Ví dụ so sánh AI với MP:
+`python scripts/compare_evals.py --ai eval_results/test_ai.csv --baseline eval_results/test_max_pressure.csv`.
 
 ## Max-pressure
 

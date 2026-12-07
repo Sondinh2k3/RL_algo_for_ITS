@@ -12,7 +12,7 @@ Reported per split and per axis (regime_actual, profile, spatial, cycles; v1: le
 plus the 5 worst scenarios by rtw gain.
 
 Usage:
-    python tools/compare_evals.py --ai eval_results/eval_R1_test.csv \
+    python scripts/compare_evals.py --ai eval_results/eval_R1_test.csv \
         --baseline eval_results/eval_fixed_time_test.csv --out eval_results/compare_R1_test.md
 """
 

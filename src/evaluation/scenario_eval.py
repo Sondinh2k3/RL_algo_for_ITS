@@ -5,15 +5,16 @@
   once**: job *j* is assigned to training env-runner ``j mod k`` (they are idle between
   iterations and hold the current weights), which runs it deterministically
   (``explore=False``) at the native cycles, the evaluation warm-up and without
-  gridlock truncation, in a dedicated validation env. Seeds: the manifest's
-  ``ft_by_seed`` (v2: 2 seeds; v1: the single ``ft_sumo_seed``). Per job
-  ``gain = (R_ai − R_ft) / |R_ft|`` with ``R_ft`` of that seed; a scenario's gain is
-  the mean over its seeds and ``val_gain_vs_ft_mean`` the mean over **regimes** of
-  the mean over the scenarios of each regime (every regime weighs the same).
+  gridlock truncation, in a dedicated validation env. Pool: a fixed stratified set
+  of val scenarios × ``val.seeds``; ``rotating`` mode runs a stratified subset per
+  eval, ``full`` all of it. Per job ``gain = (R_ai − R_ft) / |R_ft|`` against the
+  fixed-time reward of the same scenario and seed (computed once and cached on
+  disk); ``val_gain_vs_ft_mean`` is the mean over **regimes** of the mean over the
+  scenarios of each regime (every regime weighs the same).
 
 * :func:`evaluate_grid` – full grid ``scenario × cycle set × SUMO seed`` for
-  ``scripts/eval_mgmq_ppo.py`` and ``tools/eval_baseline_reward.py``; both write
-  the same CSV columns (:data:`CSV_FIELDS`) so ``tools/compare_evals.py`` can join them.
+  ``scripts/run_inference.py`` (one CSV per controller, columns :data:`CSV_FIELDS`)
+  so ``scripts/compare_evals.py`` can join them.
 """
 
 from __future__ import annotations
@@ -201,21 +202,14 @@ def make_zero_action_act_fn(action_mode: str = "discrete_adjustment", num_phases
 
 
 def build_val_env_config(env_config: Dict[str, Any], val_pool: List[Dict[str, Any]],
-                         scenario_cfg: Dict[str, Any],
-                         use_manifest_num_seconds: bool = False) -> Dict[str, Any]:
+                         scenario_cfg: Dict[str, Any]) -> Dict[str, Any]:
     """Training env_config → validation env: val pool, native cycles, fixed seed, raw rewards.
 
-    When ``use_manifest_num_seconds=True`` (legacy mode), forces ``num_seconds`` to
-    the manifest's ``ft_reward_config.num_seconds``. In rotating/full mode, keeps
-    ``env_config['num_seconds']`` so baselines and validation match the training env.
+    ``num_seconds`` is kept so baselines and validation match the training env.
     """
-    from src.config import build_cycle_override, load_scenario_manifest
+    from src.config import build_cycle_override
 
     cfg = dict(env_config)
-    if use_manifest_num_seconds:
-        ft_sig = load_scenario_manifest(scenario_cfg["manifest"]).get("ft_reward_config") or {}
-        if ft_sig.get("num_seconds"):
-            cfg["num_seconds"] = int(ft_sig["num_seconds"])
     cfg.update({
         "scenario_pool": val_pool,
         "scenario_cfg": {**scenario_cfg, "sampling": "round_robin", "include_base_prob": 0.0,
@@ -257,30 +251,6 @@ def _dispatch_on_env_runners(
     fn = worker_fn_factory(assign_scenarios(n_jobs, ids))
     results = group.foreach_env_runner(fn, local_env_runner=False, remote_worker_ids=ids)
     return [r for res in results for r in (res or [])]
-
-
-def validation_jobs(pool: List[Dict[str, Any]], seeds: Optional[Sequence[int]] = None) -> List[Dict[str, Any]]:
-    """Legacy job builder: ``[{scenario, seed, ft}]`` using manifest ``ft_by_seed``."""
-    jobs = []
-    for sc in pool:
-        meta = sc.get("meta") or {}
-        by_seed = {int(x["seed"]): x.get("rtw") for x in (meta.get("ft_by_seed") or []) if x.get("seed") is not None}
-        if not by_seed and meta.get("ft_raw_reward_tw") is not None:
-            by_seed = {int(meta.get("ft_sumo_seed") if meta.get("ft_sumo_seed") is not None else 42):
-                       meta["ft_raw_reward_tw"]}
-        use = [int(s) for s in seeds] if seeds else sorted(by_seed)
-        for s in use:
-            if s not in by_seed:
-                raise ValueError(f"validation seed {s} has no fixed-time reward for scenario {sc['id']}")
-            jobs.append({
-                "scenario": sc,
-                "scenario_id": sc["id"],
-                "regime": meta.get("regime_actual") or "unknown",
-                "seed": s,
-                "ft": by_seed[s],
-                "zero": None,
-            })
-    return jobs
 
 
 def build_fixed_val_jobs(pool: List[Dict[str, Any]], seeds: Any) -> List[Dict[str, Any]]:
@@ -409,7 +379,7 @@ def _run_baseline_subset(
     """Run both fixed-time and zero-action baselines on ``mine`` jobs inside one worker."""
     if not mine:
         return []
-    from src.environment.rllib_utils import SumoMultiAgentEnv
+    from src.environment.rllib_env import SumoMultiAgentEnv
 
     ft_cfg = {**env_config, "fixed_ts": True, "worker_index": worker_idx, "vector_index": 0}
     zero_cfg = {**env_config, "fixed_ts": False, "worker_index": worker_idx, "vector_index": 1}
@@ -599,7 +569,7 @@ def _val_worker_fn(
     """Function executed on each env-runner: run the validation jobs assigned to it."""
 
     def fn(worker):
-        from src.environment.rllib_utils import SumoMultiAgentEnv
+        from src.environment.rllib_env import SumoMultiAgentEnv
 
         idx = int(getattr(worker, "worker_index", 0) or 0)
         mine = [jobs[j] for j in assignment.get(idx, [])]
@@ -784,29 +754,11 @@ def summarize_validation(rows: List[Dict[str, Any]], n_jobs: int) -> Dict[str, A
 
 
 def run_validation(algorithm, val_cfg: Dict[str, Any], eval_index: int = 0) -> Dict[str, Any]:
-    """Run periodic validation (rotating | full | legacy) with the current policy."""
-    mode = str(val_cfg.get("mode") or "legacy")
+    """Run periodic validation (rotating | full) with the current policy."""
+    mode = str(val_cfg.get("mode") or "rotating")
     group = getattr(algorithm, "env_runner_group", None) or getattr(algorithm, "workers", None)
 
-    if mode == "legacy":
-        jobs = validation_jobs(val_cfg["pool"], val_cfg.get("seeds"))
-        t0 = time.perf_counter()
-        rows = _dispatch_on_env_runners(
-            group,
-            len(jobs),
-            val_cfg.get("workers"),
-            lambda asgn: _val_worker_fn(jobs, val_cfg["env_config"], asgn, gain_clip=None),
-        )
-        summary = summarize_validation(rows, len(jobs))
-        summary.update({
-            "val_seconds": time.perf_counter() - t0,
-            "val_baseline_seconds": 0.0,
-            "val_mode": "legacy",
-            "_rows": rows,
-        })
-        return summary
-
-    # Rotating or full mode: fixed stratified pool × fixed seeds + cached baselines.
+    # Fixed stratified pool × fixed seeds + cached fixed-time baselines.
     all_jobs = build_fixed_val_jobs(val_cfg["pool"], val_cfg.get("seeds"))
     baselines = getattr(algorithm, "_mgmq_val_baselines", None)
     baseline_seconds, baseline_cache_hit = 0.0, True
@@ -933,8 +885,8 @@ def evaluate_grid(
     Episode *e* of seed *s* uses SUMO seed ``s + e``. A fresh environment per
     (scenario, cycle set) writes SUMO's statistic output for travel time / teleports.
     """
-    from src.environment.rllib_utils import SumoMultiAgentEnv
-    from tools.demand_common import parse_sumo_outputs, sumo_output_args
+    from src.environment.rllib_env import SumoMultiAgentEnv
+    from src.scenarios.demand import parse_sumo_outputs, sumo_output_args
 
     rows = []
     act = act_fn_factory()

@@ -20,7 +20,7 @@
 #### ✨ Thêm mới (Added)
 - **Reward Normalization**: Implement cơ chế chuẩn hóa phần thưởng (z-score normalization) sử dụng `RunningMeanStd` (Welford algorithm) để ổn định quá trình training.
 - **Robust NaN Handling**: Thêm các lớp bảo vệ đa tầng để xử lý giá trị NaN/Inf trong quá trình training và simulation.
-- **New Module**: `src/preprocessing/observation_normalizer.py` chứa class `RunningMeanStd` và `RewardNormalizer`.
+- **New Module**: `src/environment/reward_normalizer.py` chứa class `RunningMeanStd` và `RewardNormalizer`.
 - **Test Suite**: Thêm `tests/test_reward_normalization.py` để kiểm thử tính năng normalization.
 
 #### 🔄 Thay đổi (Changed)
@@ -48,10 +48,10 @@
 #### 📁 Files thay đổi
 | File | Loại | Mô tả ngắn |
 |------|------|-----------|
-| `src/preprocessing/observation_normalizer.py` | Added | Module chuẩn hóa RunningMeanStd |
-| `src/environment/drl_algo/env.py` | Modified | Thêm logic normalize reward & NaN check |
-| `src/environment/drl_algo/traffic_signal.py` | Modified | Fix aggregated getters & thêm safe mean |
-| `src/environment/rllib_utils.py` | Modified | Thêm safety wrapper cho RLlib env |
+| `src/environment/reward_normalizer.py` | Added | Module chuẩn hóa RunningMeanStd |
+| `src/environment/env.py` | Modified | Thêm logic normalize reward & NaN check |
+| `src/environment/traffic_signal.py` | Modified | Fix aggregated getters & thêm safe mean |
+| `src/environment/rllib_env.py` | Modified | Thêm safety wrapper cho RLlib env |
 | `scripts/eval_mgmq_ppo.py` | Modified | Disable normalization khi eval |
 | `tools/eval_baseline_reward.py` | Modified | Disable normalization khi eval |
 
@@ -104,7 +104,7 @@
 #### 📁 Files thay đổi
 | File | Loại | Mô tả ngắn |
 |------|------|-----------|
-| `scripts/train_mgmq_ppo.py` | Modified | Episode-based config: rollout_fragment_length="auto", batch_mode="complete_episodes" |
+| `scripts/train.py` | Modified | Episode-based config: rollout_fragment_length="auto", batch_mode="complete_episodes" |
 | `src/config/model_config.yml` | Modified | Giảm train_batch_size từ 2048 xuống 512 |
 
 ---
@@ -122,7 +122,7 @@
 #### 📁 Files thay đổi
 | File | Loại | Mô tả ngắn |
 |------|------|-----------|
-| `scripts/train_mgmq_ppo.py` | Modified | Thêm các tham số cấu hình sao cho match với file .sumocfg của network |
+| `scripts/train.py` | Modified | Thêm các tham số cấu hình sao cho match với file .sumocfg của network |
 | `scripts/eval_mgmq_ppo.py` | Modified | Thêm các tham số cấu hình sao cho match với file .sumocfg của network|
 
 ---
@@ -235,7 +235,7 @@
 #### 📁 Files thay đổi
 | File | Loại | Mô tả ngắn |
 |------|------|-----------|
-| `src/environment/drl_algo/observations.py` | Modified | Reorder observation vector to Lane-major |
+| `src/environment/observations.py` | Modified | Reorder observation vector to Lane-major |
 | `tools/eval_baseline_reward.py` | Modified | Rewrite to match eval_mgmq_ppo.py structure |
 
 ---

@@ -1,7 +1,5 @@
 """Environment for Traffic Signal Control using SimulatorAPI."""
 
-import sys
-import json
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple, Union
 
@@ -9,16 +7,9 @@ import gymnasium as gym
 import numpy as np
 import pandas as pd
 
-from .observations import DefaultObservationFunction, ObservationFunction
-
-
-# Add parent directories to path for imports
-_src_path = Path(__file__).parent.parent.parent
-if str(_src_path) not in sys.path:
-    sys.path.insert(0, str(_src_path))
-
-from sim.Sumo_sim import SumoSimulator
-from preprocessing.observation_normalizer import ReturnNormalizer
+from src.environment.observations import DefaultObservationFunction, ObservationFunction
+from src.environment.reward_normalizer import ReturnNormalizer
+from src.sim.sumo_simulator import SumoSimulator
 
 
 def cycle_group(cycle: float, edges: List[float]) -> int:
@@ -554,26 +545,6 @@ class SumoEnvironment(gym.Env):
         """Enable or disable debug logging (delegates to simulator)."""
         if hasattr(self.simulator, "enable_debug_logging"):
             self.simulator.enable_debug_logging(enable, level, ts_ids)
-
-    def get_normalizer_state(self) -> dict:
-        """Get current reward normalizer state for checkpoint saving.
-        
-        Returns:
-            Dictionary containing normalizer state, or None if normalization disabled
-        """
-        if self.normalize_reward and hasattr(self, 'reward_normalizer'):
-            return self.reward_normalizer.get_state()
-        return None
-    
-    def set_normalizer_state(self, state: dict) -> None:
-        """Restore reward normalizer state from a checkpoint dict."""
-        if self.normalize_reward and hasattr(self, 'reward_normalizer') and state:
-            self.reward_normalizer.set_state(state)
-            rms = state.get("rms", state)
-            print(
-                f"[SumoEnv] Restored reward normalizer: "
-                f"std={float(rms['var']) ** 0.5:.4f}, count={float(rms['count']):.0f}"
-            )
 
     def _save_normalizer_state(self) -> None:
         """Persist normalizer state (RMS + per-agent return accumulators)."""

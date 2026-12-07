@@ -10,7 +10,7 @@
 
 ### 1.1 Hiện trạng
 - Hành động ở **cấp chu kỳ**. Ở cuối mỗi chu kỳ, agent quyết định thời gian xanh cho *toàn bộ* chu kỳ kế tiếp. Chế độ đang dùng là `discrete_adjustment`: 8 pha chuẩn × 7 mức {−15, −10, −5, 0, +5, +10, +15}s, các delta được cân để tổng bằng 0 nên tổng chu kỳ không đổi. Đây là điều kiện bắt buộc để đèn thật hiển thị **đồng hồ đếm lùi**.
-- `environment.cycle_time` là **một giá trị chung** cho mọi agent. Nó bị ép thành `delta_time` ở `src/environment/drl_algo/env.py` (khoảng dòng 126–135), rồi truyền xuống mọi `TrafficSignal` ở `src/sim/Sumo_sim.py` (khoảng dòng 1203).
+- `environment.cycle_time` là **một giá trị chung** cho mọi agent. Nó bị ép thành `delta_time` ở `src/environment/env.py` (khoảng dòng 126–135), rồi truyền xuống mọi `TrafficSignal` ở `src/sim/sumo_simulator.py` (khoảng dòng 1203).
 - Policy dùng chung: một `default_policy`, model `local_mgmq_model` (Local GNN, K = 4 nút lân cận), xuất ONNX gồm 5 input (`self_features`, `neighbor_features`, `neighbor_mask`, `neighbor_directions`, `action_mask`) và output `logits`.
 
 ### 1.2 Mục tiêu
@@ -36,7 +36,7 @@
 |---|---|
 | Observation space | `features` [56] = 12 làn × 4 metric + 8 tỷ lệ xanh; `action_mask` [8]. Local GNN: `self_features` [T,56], `neighbor_features` [K,T,56], `neighbor_mask` [K], `neighbor_directions` [K], `action_mask` [8]. Không thêm, bớt hay đổi thứ tự chiều nào. |
 | Action space | `MultiDiscrete([7]*8)` (discrete_adjustment), `Box[0,1]^8` (ratio / cycle_level_continuous). Mặc định các delta vẫn là {−15…+15}s. |
-| Hàm reward | Không đổi công thức trong `src/environment/drl_algo/rewards.py`. Chỉ được đổi **cửa sổ thời gian** dùng để tổng hợp các metric đầu vào (mục 5.3). |
+| Hàm reward | Không đổi công thức trong `src/environment/rewards.py`. Chỉ được đổi **cửa sổ thời gian** dùng để tổng hợp các metric đầu vào (mục 5.3). |
 | Model và ONNX | Không đổi kiến trúc trong `src/models/*`, không đổi tên hay shape input/output của ONNX. |
 | Nguyên tắc chu kỳ | Mỗi lần quyết định: Σ(green) + transition_time == C_i (đúng từng giây, kiểu int). Thứ tự pha không đổi. Mọi pha xanh nằm trong [min_green_i, max_green_i]. |
 
@@ -49,17 +49,17 @@ Mọi hành vi mới đều phải nằm sau **cờ cấu hình**. Giá trị m�
 | # | Thành phần | File | Giai đoạn |
 |---|---|---|---|
 | 5.1 | Schema cấu hình chu kỳ | `src/config/model_config.yml`, `src/config/config_loader.py` | P0 |
-| 5.2 | Bộ lập lịch chu kỳ `CycleScheduler` (mới) | `src/environment/drl_algo/cycle_schedule.py` | P0 |
-| 5.3 | `TrafficSignal`: cửa sổ tổng hợp theo chu kỳ, ràng buộc riêng từng nút, chuẩn hóa tỷ lệ xanh toàn cục | `src/environment/drl_algo/traffic_signal.py` | P0 |
-| 5.4 | Đồng bộ feature nút lân cận | `src/environment/drl_algo/observations.py`, `NeighborProvider` trong `Sumo_sim.py` | P0 |
-| 5.5 | Simulator: chu kỳ từng nút, cuối episode, info `cycle_time`, baseline fixed‑time | `src/sim/Sumo_sim.py` | P0 |
-| 5.6 | Env và wrapper RLlib | `src/environment/drl_algo/env.py`, `src/environment/rllib_utils.py` | P0 |
-| 5.7 | Script train: tính batch, truyền cấu hình | `scripts/train_mgmq_ppo.py` | P0 |
+| 5.2 | Bộ lập lịch chu kỳ `CycleScheduler` (mới) | `src/environment/cycle_schedule.py` | P0 |
+| 5.3 | `TrafficSignal`: cửa sổ tổng hợp theo chu kỳ, ràng buộc riêng từng nút, chuẩn hóa tỷ lệ xanh toàn cục | `src/environment/traffic_signal.py` | P0 |
+| 5.4 | Đồng bộ feature nút lân cận | `src/environment/observations.py`, `NeighborProvider` trong `sumo_simulator.py` | P0 |
+| 5.5 | Simulator: chu kỳ từng nút, cuối episode, info `cycle_time`, baseline fixed‑time | `src/sim/sumo_simulator.py` | P0 |
+| 5.6 | Env và wrapper RLlib | `src/environment/env.py`, `src/environment/rllib_env.py` | P0 |
+| 5.7 | Script train: tính batch, truyền cấu hình | `scripts/train.py` | P0 |
 | 5.8 | Eval, baseline, callback | `scripts/eval_mgmq_ppo.py`, `tools/eval_baseline_reward.py`, `src/callbacks/diagnostic_callback.py` | P0 |
 | 5.9 | Test và smoke test | `tests/` | P0 |
-| 6.x | Discount SMDP, loss có trọng số theo thời gian, normalizer theo γ của từng agent, khởi tạo xanh từ chương trình gốc | `src/algorithm/mgmq_ppo.py`, `src/preprocessing/observation_normalizer.py`, `traffic_signal.py` | P1 |
+| 6.x | Discount SMDP, loss có trọng số theo thời gian, normalizer theo γ của từng agent, khởi tạo xanh từ chương trình gốc | `src/algorithm/mgmq_ppo.py`, `src/environment/reward_normalizer.py`, `traffic_signal.py` | P1 |
 | 7.x | Chuẩn hóa advantage / reward theo nhóm chu kỳ | `mgmq_ppo.py`, `observation_normalizer.py` | P2 (tùy chọn) |
-| 8 | Ghi hợp đồng chu kỳ vào `policy_meta.json`, cập nhật tài liệu | `scripts/export_mgmq_policy.py`, `docs/` | P3 |
+| 8 | Ghi hợp đồng chu kỳ vào `policy_meta.json`, cập nhật tài liệu | `deploy/export_policy.py`, `docs/` | P3 |
 
 ---
 
@@ -135,7 +135,7 @@ ppo:
 - Thêm `get_ppo_config()` cho các khóa mới (hoặc mở rộng hàm đang có), mặc định đều **tắt**.
 - Kiểm tra cấu hình: `reference > 0`; `choices` không rỗng, hoặc `min ≤ max`; `max_retention_s ≥ max(choices, per_ts values, default)`.
 
-### 5.2 `CycleScheduler` (file mới `src/environment/drl_algo/cycle_schedule.py`)
+### 5.2 `CycleScheduler` (file mới `src/environment/cycle_schedule.py`)
 
 Không phụ thuộc SUMO. Đây là nơi duy nhất quyết định C_i.
 
@@ -201,7 +201,7 @@ Quy tắc của `sample()`:
 
 Ví dụ tham khảo (ước lượng từ `network/leductho/leductho.net.xml`, `min_green = 15`): nút `cluster10222796214_…` có 4 pha xanh và transition khoảng 16s, nên C_min ≈ 76s; như vậy 60 và 75 không khả thi với nút này. Nút `cluster10123839429_…` có 2 pha, transition khoảng 8s, nên C_min ≈ 38s.
 
-### 5.3 `TrafficSignal` (`src/environment/drl_algo/traffic_signal.py`)
+### 5.3 `TrafficSignal` (`src/environment/traffic_signal.py`)
 
 **a) Tham số khởi tạo mới.** Tất cả đều là keyword và có mặc định legacy:
 
@@ -266,7 +266,7 @@ Hàm này gọi `_build_full_features(self, window_s=window_s)` ở `observation
 
 **Sửa.**
 1. `_build_lane_features(ts, window_s=None)` và `_build_full_features(ts, window_s=None)` nhận thêm `window_s` và truyền xuống các getter (mục 5.3b).
-2. `NeighborProvider` (trong `Sumo_sim.py`) thêm hàm:
+2. `NeighborProvider` (trong `sumo_simulator.py`) thêm hàm:
 
 ```python
 def get_neighbor_snapshot(self, ts_id: str, window_s: float) -> Optional[np.ndarray]:
@@ -282,7 +282,7 @@ def get_neighbor_snapshot(self, ts_id: str, window_s: float) -> Optional[np.ndar
    - Khi `compat_legacy=True`: giữ nguyên code cũ.
 4. Reset `_neighbor_hist` ở đầu mỗi episode. Đối tượng observation được tạo lại cùng `TrafficSignal` mỗi lần reset, nên chỉ cần xác nhận điều này đúng.
 
-### 5.5 Simulator (`src/sim/Sumo_sim.py`)
+### 5.5 Simulator (`src/sim/sumo_simulator.py`)
 
 **a) Tham số mới cho `SumoSimulator.__init__`:** `cycle_config`, `per_ts_constraints`, `green_time_norm`, `aggregation`, `compat_legacy`, `init_green`, `cycle_seed`. Tạo `self.cycle_scheduler = CycleScheduler(cycle_config, seed=cycle_seed)` và `self.current_cycles: Dict[str, int] = {}`.
 
@@ -326,7 +326,7 @@ Thêm phương thức `get_cycle_times() -> Dict[str, int]` (trả `dict(self.cu
 
 ### 5.6 Env và wrapper RLlib
 
-**`src/environment/drl_algo/env.py`**
+**`src/environment/env.py`**
 - Thêm tham số: `cycle_config=None`, `per_ts_constraints=None`, `green_time_norm=None`, `aggregation=None`, `compat_legacy=True`, `init_green="equal"`, `fixed_plan=None`, `worker_index=0`, `vector_index=0`, `cycle_seed=None`.
 - Nếu `cycle_config is None`, dựng `{"mode": "fixed", "default": cycle_time, "reference": cycle_time}`. Các assert chung về `cycle_time` (khoảng dòng 122–124) chỉ áp dụng cho mode `fixed`; tính khả thi theo từng nút do `CycleScheduler` / `TrafficSignal` kiểm tra.
 - `self.delta_time` và `self.cycle_time` giữ lại để tương thích, gán bằng `cycle_config["reference"]`. Tìm mọi chỗ đọc hai thuộc tính này (`grep -rn "\.delta_time\|\.cycle_time"`) và xác nhận không có chỗ nào giả định đó là chu kỳ chung của mọi agent.
@@ -334,7 +334,7 @@ Thêm phương thức `get_cycle_times() -> Dict[str, int]` (trả `dict(self.cu
 - Truyền toàn bộ tham số mới xuống `SumoSimulator`.
 - Thêm `get_cycle_times()` (ủy quyền cho simulator).
 
-**`src/environment/rllib_utils.py`**
+**`src/environment/rllib_env.py`**
 - `register_sumo_env`: truyền `worker_index` và `vector_index` từ `EnvContext`:
 
 ```python
@@ -350,7 +350,7 @@ register_env(
 
 - `SumoMultiAgentEnv.step()`: không cần đổi logic. Xác nhận `infos[agent]["cycle_time"]` có mặt cho mọi agent nằm trong `obs`.
 
-### 5.7 Script train (`scripts/train_mgmq_ppo.py`)
+### 5.7 Script train (`scripts/train.py`)
 
 - `derive_runtime_scaling` (khoảng dòng 83–131): thay `episode_steps = num_seconds // cycle_time` bằng số quyết định **kỳ vọng** của mỗi agent:
 
@@ -401,7 +401,7 @@ Thêm `tests/test_heterogeneous_cycles.py`. Các test 1–4 **không cần SUMO*
    - ở bước có `__all__ = True`, **cả 3 nút** đều có obs và reward;
    - `infos[agent]["cycle_time"] == C_i`.
 6. (Cần SUMO) Hồi quy: YAML không có khối `cycle` (tức `compat_legacy=True`, `fixed = 150`) phải cho obs/reward 3 bước đầu **trùng** với vết lưu ở Giai đoạn 0 (cùng seed).
-7. (Cần SUMO và Ray) Smoke train: `python scripts/train_mgmq_ppo.py --network leductho --iterations 1 --workers 1 --num-seconds 900` với `cycle.mode: random`. Chạy hết, không lỗi, có checkpoint.
+7. (Cần SUMO và Ray) Smoke train: `python scripts/train.py --network leductho --iterations 1 --workers 1 --num-seconds 900` với `cycle.mode: random`. Chạy hết, không lỗi, có checkpoint.
 
 **Điều kiện xong P0:** test 1–4 pass; test 5–7 pass nếu môi trường có SUMO/Ray, nếu không có thì ghi rõ là chưa chạy được; các test cũ không fail thêm.
 
@@ -462,7 +462,7 @@ else:
 - Bước chuẩn hóa advantage theo minibatch giữ nguyên. Mục 7.1 là phương án theo nhóm, chỉ bật bằng cờ.
 - Ghi log thêm `cycle_weight_mean` và `cycle_weight_std` vào `tower_stats` / `stats_fn`.
 
-### 6.4 `ReturnNormalizer` với γ của từng agent (`src/preprocessing/observation_normalizer.py`)
+### 6.4 `ReturnNormalizer` với γ của từng agent (`src/environment/reward_normalizer.py`)
 
 - `normalize(self, rewards, dones=None, gammas=None)`: nếu `gammas` có giá trị cho agent thì dùng `R = γ_i · R + r`; nếu không thì dùng `self.gamma` (hành vi cũ).
 - Trong `env.py`, khi `smdp_discount` bật (truyền qua env_config `reward_norm_smdp: true` cùng `cycle_reference`), tính `gammas = {ts: gamma ** (C_ts / C_ref)}` và truyền vào.
@@ -493,7 +493,7 @@ Ghi chú thiết kế, chỉ để tham khảo: có thể đưa C_i vào **riên
 
 ## 8. Giai đoạn 4: Export và tài liệu
 
-### 8.1 `scripts/export_mgmq_policy.py`, hàm `_write_policy_meta`
+### 8.1 `deploy/export_policy.py`, hàm `_write_policy_meta`
 Đọc `training_config["env_config"]` và thêm vào `meta`:
 
 ```json

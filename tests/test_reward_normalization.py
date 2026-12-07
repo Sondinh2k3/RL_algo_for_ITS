@@ -11,7 +11,7 @@ from pathlib import Path
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.preprocessing.observation_normalizer import RunningMeanStd, RewardNormalizer, ReturnNormalizer
+from src.environment.reward_normalizer import ReturnNormalizer, RunningMeanStd
 
 
 def test_running_mean_std_basic():
@@ -105,30 +105,6 @@ def test_normalization():
     print("  ✓ Normalization test passed")
 
 
-def test_reward_normalizer():
-    """Test RewardNormalizer class."""
-    print("\nTesting RewardNormalizer...")
-    
-    normalizer = RewardNormalizer(clip=10.0)
-    
-    # Simulate episode rewards
-    np.random.seed(42)
-    for _ in range(5):
-        # Simulate 16-agent rewards (like grid4x4)
-        rewards = {f"agent_{i}": np.random.randn() * 3 - 1 for i in range(16)}
-        normalized = normalizer.normalize(rewards)
-        
-        # Check all values are valid
-        for k, v in normalized.items():
-            assert not np.isnan(v), f"NaN in normalized reward for {k}"
-            assert not np.isinf(v), f"Inf in normalized reward for {k}"
-            assert -10 <= v <= 10, f"Normalized reward {v} for {k} out of clip range"
-    
-    print(f"  Mean: {float(normalizer.rms.mean):.4f}")
-    print(f"  Std: {np.sqrt(float(normalizer.rms.var)):.4f}")
-    print("  ✓ RewardNormalizer test passed")
-
-
 def test_extreme_values():
     """Test handling of extreme values."""
     print("\nTesting extreme values...")
@@ -175,7 +151,6 @@ def test_zero_variance():
     assert abs(normalized) < 100, "Normalized value should be reasonable"
     
     print("  ✓ Zero variance test passed")
-
 
 
 def _legacy_return_normalize(state, rewards, gamma, clip, eps=1e-8):

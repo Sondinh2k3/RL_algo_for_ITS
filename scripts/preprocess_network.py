@@ -357,19 +357,6 @@ class NetworkDataProvider:
         except Exception:
             return []
     
-    def get_junction_tls(self, junction_id: str) -> Optional[str]:
-        """Get traffic light ID for a junction (if exists)."""
-        try:
-            junction = self.net.getNode(junction_id)
-        except KeyError:
-            return None
-        if junction is None:
-            return None
-        tls = junction.getTLS()
-        if tls:
-            return tls.getID()
-        return None
-    
     def get_all_tls_ids(self) -> List[str]:
         """Get all traffic light IDs in the network."""
         return [tls.getID() for tls in self.net.getTrafficLights()]

@@ -175,7 +175,7 @@ python verify_setup.py
 MGMQ_for_ITS/
 ├── scripts/                 # Script chính để chạy
 │   ├── preprocess_network.py   # Tiền xử lý mạng lưới (GPI + FRAP)
-│   ├── train_mgmq_ppo.py       # Huấn luyện MGMQ-PPO
+│   ├── train.py       # Huấn luyện MGMQ-PPO
 │   └── eval_mgmq_ppo.py        # Đánh giá mô hình
 │
 ├── src/                     # Mã nguồn chính
@@ -192,7 +192,7 @@ MGMQ_for_ITS/
 │   │       └── traffic_signal.py # Traffic signal logic
 │   │
 │   ├── sim/                 # SUMO Simulator
-│   │   ├── Sumo_sim.py         # SumoSimulator class
+│   │   ├── sumo_simulator.py         # SumoSimulator class
 │   │   └── simulator_api.py    # Abstract API
 │   │
 │   ├── preprocessing/       # Module tiền xử lý
@@ -256,17 +256,17 @@ python scripts/preprocess_network.py --network grid4x4 --ts-ids A0 A1 B0 B1
 
 ```bash
 # Huấn luyện cơ bản
-python scripts/train_mgmq_ppo.py --network grid4x4 --iterations 200
+python scripts/train.py --network grid4x4 --iterations 200
 
 # Huấn luyện với nhiều workers
-python scripts/train_mgmq_ppo.py \
+python scripts/train.py \
     --network grid4x4 \
     --iterations 500 \
     --workers 4 \
     --learning-rate 3e-4
 
 # Huấn luyện với GPU và early stopping
-python scripts/train_mgmq_ppo.py \
+python scripts/train.py \
     --network grid4x4 \
     --iterations 1000 \
     --workers 8 \
@@ -319,12 +319,12 @@ python scripts/eval_mgmq_ppo.py \
 
 ```bash
 # Tiếp tục training từ experiment trước đó
-python scripts/train_mgmq_ppo.py \
+python scripts/train.py \
     --resume results_mgmq/mgmq_ppo_grid4x4_20260127_003407 \
     --iterations 500
 
 # Resume với GPU và thay đổi learning rate
-python scripts/train_mgmq_ppo.py \
+python scripts/train.py \
     --resume results_mgmq/mgmq_ppo_grid4x4_20260127_003407 \
     --iterations 1000 \
     --gpu \
@@ -409,7 +409,7 @@ networks:
 ### Ví dụ lệnh huấn luyện đầy đủ
 
 ```bash
-python scripts/train_mgmq_ppo.py \
+python scripts/train.py \
     --network grid4x4 \
     --iterations 500 \
     --workers 8 \
@@ -504,7 +504,7 @@ Bạn có thể chọn giữa hai backend để điều khiển mô phỏng SUMO
 - Chạy các lệnh huấn luyện/eval như bình thường:
 
 ```bash
-python scripts/train_mgmq_ppo.py --network grid4x4 --iterations 200
+python scripts/train.py --network grid4x4 --iterations 200
 ```
 
 ### 2. Sử dụng libsumo (nhanh hơn, single-process)
@@ -514,7 +514,7 @@ python scripts/train_mgmq_ppo.py --network grid4x4 --iterations 200
 
 ```bash
 export LIBSUMO_AS_TRACI=1
-python scripts/train_mgmq_ppo.py --network grid4x4 --iterations 200
+python scripts/train.py --network grid4x4 --iterations 200
 ```
 
 #### Lưu ý:

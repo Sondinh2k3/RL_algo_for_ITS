@@ -6,7 +6,7 @@ Time series come from ``--summary-output`` (one row per simulated second):
 ``running`` (vehicles in the network), ``waiting`` (insertion backlog),
 ``arrived`` (cumulative), ``inserted`` (cumulative), ``halting``.
 
-Labels (HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md §2.5), all relative to the network:
+Labels (docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md §2.5), all relative to the network:
 
 * ``status = broken`` only for (a) SUMO error / *not allowed* / *No route*
   warnings, (b) deadlock: no arrival for ``gridlock_no_arrival_s`` while more than

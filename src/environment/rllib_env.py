@@ -1,7 +1,7 @@
 """Shared utilities for RLlib integration with SUMO environment.
 
 This module contains common classes and functions used by both training and evaluation scripts.
-It eliminates code duplication between train_mgmq_ppo.py and eval_mgmq_ppo.py.
+It eliminates code duplication between train.py and eval_mgmq_ppo.py.
 
 Author: Son Dinh
 Date: 2025
@@ -15,7 +15,7 @@ import numpy as np
 from ray.rllib.env.multi_agent_env import MultiAgentEnv
 from ray.tune.registry import register_env
 
-from .drl_algo.env import SumoEnvironment
+from src.environment.env import SumoEnvironment
 
 
 class SumoMultiAgentEnv(SumoEnvironment, MultiAgentEnv):
@@ -164,17 +164,3 @@ def register_sumo_env(config_dict: Dict[str, Any], env_name: str = "sumo_mgmq_v0
         }),
     )
 
-
-def override_config(cli_value: Any, config_value: Any) -> Any:
-    """Return CLI value if not None, else config value.
-    
-    Helper for merging CLI arguments with config file values.
-    
-    Args:
-        cli_value: Value from command line argument
-        config_value: Value from configuration file
-        
-    Returns:
-        cli_value if it's not None, otherwise config_value
-    """
-    return cli_value if cli_value is not None else config_value

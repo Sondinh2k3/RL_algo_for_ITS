@@ -17,7 +17,7 @@ Action Masking:
 import torch
 import torch.nn.functional as F
 import numpy as np
-from typing import List, Optional, Union, TYPE_CHECKING
+from typing import Union, TYPE_CHECKING
 
 from ray.rllib.models.torch.torch_action_dist import TorchDistributionWrapper
 from ray.rllib.models.action_dist import ActionDistribution

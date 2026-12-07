@@ -18,16 +18,16 @@ import pytest
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.environment.drl_algo.cycle_schedule import (  # noqa: E402
+from src.environment.cycle_schedule import (  # noqa: E402
     CycleScheduler,
     TsTimingInfo,
     expected_decisions_per_agent,
 )
-from src.environment.drl_algo.observations import (  # noqa: E402
+from src.environment.observations import (  # noqa: E402
     DefaultObservationFunction,
     NeighborTemporalObservationFunction,
 )
-from src.environment.drl_algo.traffic_signal import (  # noqa: E402
+from src.environment.traffic_signal import (  # noqa: E402
     MAX_HISTORY_SAMPLES,
     TrafficSignal,
     _rebalance_to_total,
@@ -467,7 +467,7 @@ SUMO_AVAILABLE = bool(os.environ.get("SUMO_HOME")) and (ROOT / "network" / "ledu
 def _leductho_env(**overrides):
     pytest.importorskip("traci")
     pytest.importorskip("libsumo")
-    from src.environment.drl_algo.env import SumoEnvironment
+    from src.environment.env import SumoEnvironment
 
     base = ROOT / "network" / "leductho"
     cfg = dict(
@@ -487,7 +487,7 @@ def _leductho_env(**overrides):
         reward_fn=["queue", "throughput"],
         reward_weights=[0.7, 0.3],
         action_mode="discrete_adjustment",
-        # Same SUMO flags as scripts/train_mgmq_ppo.py
+        # Same SUMO flags as scripts/train.py
         additional_sumo_cmd=(
             f"-a {base / 'detector.add.xml'} --step-length 1 --lateral-resolution 0.5 "
             "--ignore-route-errors --tls.actuated.jam-threshold 30 --no-internal-links true "
@@ -633,7 +633,7 @@ def test_repo_yaml_loads():
 def _load_export_module():
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("export_mgmq_policy", ROOT / "scripts/export_mgmq_policy.py")
+    spec = importlib.util.spec_from_file_location("export_mgmq_policy", ROOT / "deploy/export_policy.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

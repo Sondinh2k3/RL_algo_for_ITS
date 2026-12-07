@@ -213,7 +213,7 @@ environment:
 - Lý do: không phí thời gian mô phỏng vào trạng thái không còn tín hiệu học, mà vẫn giữ được các trải nghiệm dẫn tới kẹt.
 
 ### 4.3 Thiết lập SUMO cho ùn tắc thực tế (cấu hình `sumo`)
-**Hiện trạng:** các tham số SUMO đang được **viết cứng** thành chuỗi `additional_sumo_cmd` ở `scripts/train_mgmq_ppo.py` (khoảng dòng 554–564) và lặp lại ở `scripts/eval_mgmq_ppo.py` (khoảng dòng 189–199, 250). Chuỗi đó gồm `--step-length 1 --lateral-resolution 0.5 --ignore-route-errors --tls.actuated.jam-threshold 30 --no-internal-links true --device.rerouting.adaptation-steps 18 --device.rerouting.adaptation-interval 10`.
+**Hiện trạng:** các tham số SUMO đang được **viết cứng** thành chuỗi `additional_sumo_cmd` ở `scripts/train.py` (khoảng dòng 554–564) và lặp lại ở `scripts/eval_mgmq_ppo.py` (khoảng dòng 189–199, 250). Chuỗi đó gồm `--step-length 1 --lateral-resolution 0.5 --ignore-route-errors --tls.actuated.jam-threshold 30 --no-internal-links true --device.rerouting.adaptation-steps 18 --device.rerouting.adaptation-interval 10`.
 
 **Yêu cầu:** chuyển toàn bộ vào khối `sumo:` trong YAML, và viết một hàm duy nhất `build_sumo_args(sumo_cfg, detector_file) -> str` (ví dụ trong `src/config/config_loader.py`). Train, eval, baseline và pipeline kịch bản **đều gọi hàm này**. Mặc định phải tái tạo **đúng chuỗi cũ**, để các lần chạy cũ vẫn tái lập được.
 

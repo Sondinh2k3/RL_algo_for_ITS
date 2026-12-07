@@ -406,14 +406,12 @@ class DiagnosticCallback(DefaultCallbacks):
                     if b_sec > 0:
                         val_baseline_elapsed_s = b_sec
                     if summary.get("val_complete") and np.isfinite(summary.get("val_gain_vs_ft_mean", np.nan)):
-                        mode = str(val_cfg.get("mode") or "legacy")
                         self._val_eval_count += 1
-                        if mode != "legacy":
-                            self._val_eval_history.append(rows)
-                            window = int(val_cfg.get("window", 3))
-                            rolling = compute_rolling_val_summary(self._val_eval_history, window=window)
-                            # Keep per-eval metadata while replacing aggregated metrics with rolling ones
-                            summary.update(rolling)
+                        self._val_eval_history.append(rows)
+                        window = int(val_cfg.get("window", 3))
+                        rolling = compute_rolling_val_summary(self._val_eval_history, window=window)
+                        # Keep per-eval metadata while replacing aggregated metrics with rolling ones
+                        summary.update(rolling)
                         summary["val_iteration"] = it
                         self._last_val = summary
                         fresh = True
@@ -681,14 +679,14 @@ class DiagnosticCallback(DefaultCallbacks):
                 print(f"     {lv:8s} {rtw_s} {tp_s}")
         if metrics.get("selection_score_is_val"):
             fresh = "fresh" if metrics.get("val_fresh") else f"from iter {metrics.get('val_iteration')}"
-            mode = metrics.get("val_mode", "legacy")
+            mode = metrics.get("val_mode", "rotating")
             sel = metrics.get("val_gain_vs_ft_mean", float("nan"))
             cur = metrics.get("val_gain_vs_ft_current")
             gz = metrics.get("val_gain_vs_zero_action")
             w_runs = metrics.get("val_window_runs")
             w_evals = metrics.get("val_window_evals")
             w_size = metrics.get("val_window_size")
-            if mode != "legacy" and cur is not None:
+            if cur is not None:
                 gz_str = f" gain_vs_zero={gz:+.4f}" if isinstance(gz, (int, float)) and np.isfinite(gz) else ""
                 print(
                     f"\n  ✅ VALIDATION ({fresh}, {mode}): selection_score={sel:+.4f} "

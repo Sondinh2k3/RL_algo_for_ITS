@@ -44,7 +44,7 @@ dev = [
 ]
 
 [project.scripts]
-mgmq-train = "scripts.train_mgmq_ppo:main"
+mgmq-train = "scripts.train:main"
 mgmq-eval = "scripts.eval_mgmq_ppo:main"
 
 [build-system]

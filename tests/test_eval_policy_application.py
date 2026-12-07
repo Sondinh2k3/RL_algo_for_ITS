@@ -14,7 +14,6 @@ Key validations:
 import pytest
 import torch
 import numpy as np
-import json
 import sys
 from pathlib import Path
 

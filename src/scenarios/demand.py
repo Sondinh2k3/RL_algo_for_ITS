@@ -25,7 +25,7 @@ if _SUMO_TOOLS not in sys.path:
 
 import sumolib  # noqa: E402
 
-# SUMO options used by training / eval (scripts/train_mgmq_ppo.py). The quality
+# SUMO options used by training / eval (scripts/train.py). The quality
 # check must simulate under the same conditions as the RL environment.
 SIM_OPTS: List[str] = [
     "--step-length", "1",

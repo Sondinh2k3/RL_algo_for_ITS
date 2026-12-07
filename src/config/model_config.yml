@@ -1,7 +1,7 @@
 # MGMQ Model Configuration
 # Các tham số mô hình MGMQ cho training và evaluation
 #
-# Cấu hình v2 (HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md): bộ kịch bản v2 (scenarios_v2/),
+# Cấu hình v2 (docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md): bộ kịch bản v2 (scenarios_v2/),
 # warm-up ngẫu nhiên, cắt episode khi kẹt chết, khối `sumo:`, công thức PPO R2.
 # Cấu hình R1 (kịch bản v1) được giữ ở src/config/model_config_r1.yml.
 
@@ -44,10 +44,10 @@ network:
     family_weights: {}                  # by_family only, fnmatch on "level|profile|skew", e.g. {"L100|*|*": 1.5}
     include_base_prob: 0.0              # real_base is already one of the 8 compact scenarios
     sumo_seed_mode: per_episode         # per_episode (reproducible per episode) | fixed | random
-    val_every: 0                        # 0 = off during training (eval offline via tools/select_final_checkpoint.py)
+    val_every: 0                        # 0 = off during training (eval offline via scripts/select_checkpoint.py)
     val_workers: null                   # env-runners used for validation (null = all)
     # Rotating validation with cached fixed-time & zero-action baselines:
-    # - mode: rotating | full | legacy (legacy = old behaviour using val_ids + manifest ft)
+    # - mode: rotating | full
     # - per_regime: 6 scenarios/regime from val_split (24 scenarios) × 3 seeds = 72 runs pool
     # - runs_per_eval: 16 stratified runs/eval (4/regime), selection_score = rolling mean over `window` evals
     val:
@@ -58,13 +58,6 @@ network:
       per_regime: 6
       gain_clip: 0.5
       rng_seed: 42
-    # Legacy fields (only used when val.mode == legacy):
-    val_ids: [val-025, val-010,          # free
-              val-009, val-030,          # moderate
-              val-021, val-022,          # heavy
-              val-002, val-017,          # oversat
-              real_base]
-    val_seeds: [42]
     group_key: regime                   # none | level | regime: group reward/advantage normalisation
                                         # (needs ppo.group_reward_norm / ppo.group_adv_norm: true)
 

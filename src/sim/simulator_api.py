@@ -5,7 +5,7 @@ Any traffic simulation backend (SUMO, CityFlow, etc.) should implement this API.
 """
 
 from abc import ABC, abstractmethod
-from typing import Dict, List, Tuple, Optional, Any, Union
+from typing import Dict, List, Tuple, Any
 
 
 class SimulatorAPI(ABC):
@@ -23,7 +23,6 @@ class SimulatorAPI(ABC):
         Returns:
             Dict[str, Any]: Initial observations for all agents
         """
-        pass
 
     @abstractmethod
     def step(self, actions: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, float], Dict[str, bool], Dict[str, Any]]:
@@ -39,7 +38,6 @@ class SimulatorAPI(ABC):
             - dones: Dict[agent_id, done] + {"__all__": overall_done}
             - info: Dict with metadata
         """
-        pass
 
     @abstractmethod
     def reset(self) -> Dict[str, Any]:
@@ -48,12 +46,10 @@ class SimulatorAPI(ABC):
         Returns:
             Dict[str, Any]: Initial observations for all agents
         """
-        pass
 
     @abstractmethod
     def close(self):
         """Clean up and close simulator."""
-        pass
 
     @abstractmethod
     def get_agent_ids(self) -> List[str]:
@@ -62,7 +58,6 @@ class SimulatorAPI(ABC):
         Returns:
             List[str]: List of agent identifiers
         """
-        pass
 
     @abstractmethod
     def get_observation_space(self, agent_id: str):
@@ -74,7 +69,6 @@ class SimulatorAPI(ABC):
         Returns:
             gym.spaces.Space: Observation space
         """
-        pass
 
     @abstractmethod
     def get_action_space(self, agent_id: str):
@@ -86,7 +80,6 @@ class SimulatorAPI(ABC):
         Returns:
             gym.spaces.Space: Action space
         """
-        pass
 
     @abstractmethod
     def get_sim_step(self) -> float:
@@ -95,4 +88,3 @@ class SimulatorAPI(ABC):
         Returns:
             float: Current simulation step/time
         """
-        pass

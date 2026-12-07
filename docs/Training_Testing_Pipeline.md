@@ -51,7 +51,7 @@ Tài liệu này mô tả chi tiết quy trình training và testing cho hệ th
 | Giai đoạn | Script | Input | Output |
 |-----------|--------|-------|--------|
 | Preprocessing | `scripts/preprocess_network.py` | `.net.xml` | `intersection_config.json` |
-| Training | `scripts/train_mgmq_ppo.py` | Network files, Config | Checkpoint models |
+| Training | `scripts/train.py` | Network files, Config | Checkpoint models |
 | Evaluation | `scripts/eval_mgmq_ppo.py` | Checkpoint, Network | Metrics JSON |
 
 ---
@@ -281,7 +281,7 @@ for iteration in range(num_iterations):
 **Cấu trúc môi trường**:
 
 ```
-SumoMultiAgentEnv (RLlib wrapper - src/environment/rllib_utils.py)
+SumoMultiAgentEnv (RLlib wrapper - src/environment/rllib_env.py)
         │
         ▼
 SumoEnvironment (Gym interface)
@@ -423,10 +423,10 @@ def _diff_waiting_time_reward(self):
 
 ```bash
 # Cơ bản
-python scripts/train_mgmq_ppo.py --network grid4x4 --workers 2
+python scripts/train.py --network grid4x4 --workers 2
 
 # Đầy đủ options
-python scripts/train_mgmq_ppo.py \
+python scripts/train.py \
   --network grid4x4 \
   --iterations 300 \
   --workers 4 \
@@ -758,7 +758,7 @@ ray.exceptions.RayOutOfMemoryError
 **Giải pháp**:
 ```bash
 # Giảm workers
-python scripts/train_mgmq_ppo.py --workers 1
+python scripts/train.py --workers 1
 
 # Hoặc tăng memory limit trong code:
 ray.init(object_store_memory=int(1e9))  # 1GB
@@ -790,12 +790,12 @@ WARNING: NaN rewards detected
 
 1. **Enable SUMO GUI** để visualize:
    ```bash
-   python scripts/train_mgmq_ppo.py --gui
+   python scripts/train.py --gui
    ```
 
 2. **Reduce iterations** để test nhanh:
    ```bash
-   python scripts/train_mgmq_ppo.py --iterations 5 --workers 1
+   python scripts/train.py --iterations 5 --workers 1
    ```
 
 3. **Check logs**:

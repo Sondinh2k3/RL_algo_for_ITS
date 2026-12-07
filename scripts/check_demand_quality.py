@@ -9,7 +9,7 @@ the same simulation options as training, then reports:
   * mean waiting time per arrived trip
 
 Usage:
-    python tools/check_demand_quality.py --network leductho \
+    python scripts/check_demand_quality.py --network leductho \
         --routes leductho.rou.xml,leductho-base.rou.xml \
         --compare leductho.rou.xml,leductho-demo.rou.xml
 
@@ -26,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tools.demand_common import check_route_file, format_table  # noqa: E402
+from src.scenarios.demand import check_route_file, format_table  # noqa: E402
 
 COLUMNS = [
     "label", "loaded", "inserted", "insertion_ratio", "arrived", "backlog",

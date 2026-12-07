@@ -4,7 +4,7 @@ Tài liệu này mô tả các bước để huấn luyện MGMQ-PPO trên một
 bộ kịch bản đã hiệu chỉnh và model. Mọi mức tải được tính **tương đối theo khả năng thông qua
 của chính mạng đó** (ρ = D / D_cap), nên cùng một spec mặc định cho ra các tình huống tương
 đương trên mọi mạng. Không cần viết code riêng cho từng mạng. Chi tiết thiết kế:
-`HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md`.
+`docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md`.
 
 ## 1. Chuẩn bị `network/<net>/`
 
@@ -91,7 +91,7 @@ Trong `src/config/model_config.yml`, đặt `network.name: <net>` (hoặc truy�
 `scenarios_v2/manifest.json` với `sampling: by_regime`.
 
 ```bash
-python scripts/train_mgmq_ppo.py --network <net>
+python scripts/train.py --network <net>
 ```
 
 Script in số kịch bản theo regime và cảnh báo nếu manifest được build với thiết lập SUMO khác.
@@ -108,7 +108,7 @@ python tools/eval_baseline_reward.py --network <net> --scenario-split test,ood,b
     --cycle-grid "native;mixed:<C_1>,<C_2>,..." --sumo-seeds 0,1,2 --out-prefix eval_results/ft_<net>
 python scripts/eval_mgmq_ppo.py --checkpoint <ckpt> --network <net> --scenario-split test,ood,base \
     --cycle-grid "native;mixed:<C_1>,<C_2>,..." --sumo-seeds 0,1,2 --out-prefix eval_results/ai_<net>
-python tools/compare_evals.py --ai eval_results/ai_<net>.csv --baseline eval_results/ft_<net>.csv
+python scripts/compare_evals.py --ai eval_results/ai_<net>.csv --baseline eval_results/ft_<net>.csv
 ```
 
 `mixed:` nhận một chu kỳ cho mỗi nút đèn theo thứ tự `ts_ids`. `compare_evals.py` xuất bảng theo

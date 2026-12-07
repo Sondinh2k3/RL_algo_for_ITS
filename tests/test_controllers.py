@@ -68,7 +68,7 @@ def leductho_env_config():
 
 @pytest.mark.parametrize("downstream", ["detectors", "sumo"])
 def test_mp_controls_leductho_and_keeps_cycles(leductho_env_config, downstream):
-    from src.environment.rllib_utils import SumoMultiAgentEnv
+    from src.environment.rllib_env import SumoMultiAgentEnv
     from src.evaluation.scenario_eval import run_episode
 
     mp = MaxPressureController(downstream=downstream)
@@ -92,7 +92,7 @@ def test_mp_controls_leductho_and_keeps_cycles(leductho_env_config, downstream):
 
 
 def test_fixed_time_controller_applies_no_action(leductho_env_config):
-    from src.environment.rllib_utils import SumoMultiAgentEnv
+    from src.environment.rllib_env import SumoMultiAgentEnv
     from src.evaluation.scenario_eval import run_episode
 
     ft = FixedTimeController()

@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from tools.demand_common import read_vtypes, vclass_of
+from src.scenarios.demand import read_vtypes, vclass_of
 
 
 def _reverse_edge(e):

@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts.train_mgmq_ppo import derive_runtime_scaling
+from scripts.train import derive_runtime_scaling
 from src.config.config_loader import (
     REGIMES,
     resolve_val_seeds,
@@ -32,7 +32,7 @@ from src.evaluation.scenario_eval import (
     sample_rotating_jobs,
     save_baseline_cache,
 )
-from tools.select_final_checkpoint import (
+from scripts.select_checkpoint import (
     compute_checkpoint_stats,
     stratified_regime_bootstrap_ci,
 )

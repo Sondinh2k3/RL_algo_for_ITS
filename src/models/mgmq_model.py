@@ -11,15 +11,13 @@ Architecture:
 
 import math
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 
 from ray.rllib.models.torch.torch_modelv2 import TorchModelV2
-from ray.rllib.models.modelv2 import ModelV2
 from ray.rllib.utils.annotations import override
 from ray.rllib.utils.typing import ModelConfigDict, TensorType
 
@@ -43,8 +41,6 @@ NUM_STANDARD_PHASES = 8
 # Log-std bounds
 SOFTMAX_LOG_STD_MIN = -5.0
 SOFTMAX_LOG_STD_MAX = 0.5
-LOG_STD_MIN = -20.0
-LOG_STD_MAX = 0.5
 
 
 # ---------------------------------------------------------------------------

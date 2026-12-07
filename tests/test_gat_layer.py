@@ -22,14 +22,11 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import torch
-import torch.nn as nn
-import numpy as np
 try:
     import pytest
     HAS_PYTEST = True
 except ImportError:
     HAS_PYTEST = False
-from typing import Dict, Tuple
 
 from src.models.gat_layer import (
     GATLayer,

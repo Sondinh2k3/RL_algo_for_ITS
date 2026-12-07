@@ -375,10 +375,3 @@ def apply_regime_floor(p: np.ndarray, regimes: List[str], floor: float) -> np.nd
                 p[idx[r]] *= target / rest_mass
     return p / p.sum()
 
-
-def regime_groups(pool: Iterable[Dict[str, Any]], base: Optional[Dict[str, Any]] = None) -> Dict[str, int]:
-    """``{regime name: group index}`` (fixed :data:`REGIMES` order, unknown → len(REGIMES))."""
-    names = {entry_regime(p) for p in pool}
-    if base is not None:
-        names.add(entry_regime(base))
-    return {r: regime_index(r) for r in names}

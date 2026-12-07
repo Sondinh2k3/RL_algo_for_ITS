@@ -7,7 +7,7 @@
 # Every load level is expressed as rho = D / D_cap, where D_cap is the calibrated
 # capacity of the network under fixed-time control at the native cycles (stage
 # `calibrate`), so the same spec gives equivalent situations on every network.
-# See HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md.
+# See docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md.
 
 root_seed: 20261201           # every scenario_seed is derived from it + split + index
 horizon_s: 3600               # time controlled by the agent (environment.num_seconds)

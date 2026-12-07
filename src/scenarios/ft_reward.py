@@ -14,27 +14,24 @@ from exactly the simulation the agent will see.
 from __future__ import annotations
 
 import os
-import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-from src.config import (  # noqa: E402
+from src.config import (
     DEFAULT_SUMO_OPTS,
     build_cycle_override,
     build_sumo_args,
     get_env_config,
-    get_gridlock_config,
     get_mgmq_config,
     get_network_config,
     get_reward_config,
     get_sumo_config,
     get_warmup_config,
 )
-from tools.demand_common import parse_sumo_outputs, sumo_output_args  # noqa: E402
+from src.scenarios.demand import parse_sumo_outputs, sumo_output_args
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def ft_reward_signature(yaml_config: Dict[str, Any]) -> Dict[str, Any]:
@@ -160,7 +157,7 @@ def run_fixed_time(
     result, kept in ``workdir``) and measures ``detector_saturation``: the share of
     detector samples with occupancy > 0.9 after warm-up, averaged over the detectors.
     """
-    from src.environment.drl_algo.env import SumoEnvironment
+    from src.environment.env import SumoEnvironment
 
     tmp = workdir or tempfile.mkdtemp(prefix="ft_reward_")
     Path(tmp).mkdir(parents=True, exist_ok=True)

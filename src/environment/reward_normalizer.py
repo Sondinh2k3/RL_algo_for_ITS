@@ -117,18 +117,6 @@ class RunningMeanStd:
         
         return normalized
     
-    def denormalize(self, x: np.ndarray) -> np.ndarray:
-        """Denormalize data back to original scale.
-        
-        Args:
-            x: Normalized data
-            
-        Returns:
-            Data in original scale
-        """
-        x = np.asarray(x, dtype=np.float32)
-        return x * np.sqrt(self.var.astype(np.float32) + 1e-8) + self.mean.astype(np.float32)
-    
     def reset(self) -> None:
         """Reset statistics to initial state."""
         self.mean = np.zeros_like(self.mean)
@@ -173,105 +161,6 @@ class RunningMeanStd:
         self.mean = np.array(state["mean"], dtype=np.float64)
         self.var = np.array(state["var"], dtype=np.float64)
         self.count = float(state["count"])
-
-
-class RewardNormalizer:
-    """Specialized normalizer for rewards with additional features.
-    
-    Features:
-    - Running return normalization (optional)
-    - Per-agent normalization support
-    - Reward clipping
-    
-    This follows the approach used in OpenAI baselines and Stable-Baselines3.
-    """
-    
-    def __init__(
-        self, 
-        gamma: float = 0.99,
-        epsilon: float = 1e-8,
-        clip: Optional[float] = 10.0,
-        per_agent: bool = False,
-        num_agents: int = 1
-    ):
-        """Initialize reward normalizer.
-        
-        Args:
-            gamma: Discount factor for return normalization
-            epsilon: Small constant for numerical stability
-            clip: Clip normalized rewards to [-clip, clip]. None to disable.
-            per_agent: If True, maintain separate statistics per agent
-            num_agents: Number of agents (only used if per_agent=True)
-        """
-        self.gamma = gamma
-        self.epsilon = epsilon
-        self.clip = clip
-        self.per_agent = per_agent
-        
-        if per_agent:
-            self.rms = {i: RunningMeanStd(shape=()) for i in range(num_agents)}
-            self.returns = {i: 0.0 for i in range(num_agents)}
-        else:
-            self.rms = RunningMeanStd(shape=())
-            self.returns = 0.0
-    
-    def normalize(self, rewards: dict, dones: Optional[dict] = None) -> dict:
-        """Normalize rewards using running statistics.
-        
-        Args:
-            rewards: Dictionary mapping agent_id -> reward
-            dones: Optional dictionary mapping agent_id -> done flag
-            
-        Returns:
-            Dictionary of normalized rewards
-        """
-        normalized = {}
-        
-        if self.per_agent:
-            for agent_id, reward in rewards.items():
-                idx = list(rewards.keys()).index(agent_id)
-                if idx in self.rms:
-                    rms = self.rms[idx]
-                else:
-                    rms = self.rms[0]  # Fallback
-                
-                # Update statistics
-                rms.update(np.array([reward]))
-                
-                # Normalize
-                norm_reward = reward / np.sqrt(rms.var + self.epsilon)
-                
-                if self.clip is not None:
-                    norm_reward = np.clip(norm_reward, -self.clip, self.clip)
-                
-                normalized[agent_id] = float(norm_reward)
-        else:
-            # Collect all rewards for batch update
-            reward_values = np.array(list(rewards.values()), dtype=np.float64)
-            
-            # Update running statistics with batch
-            self.rms.update(reward_values)
-            
-            # Normalize each reward using shared statistics
-            for agent_id, reward in rewards.items():
-                norm_reward = (reward - self.rms.mean) / np.sqrt(self.rms.var + self.epsilon)
-                
-                if self.clip is not None:
-                    norm_reward = np.clip(norm_reward, -self.clip, self.clip)
-                
-                normalized[agent_id] = float(norm_reward)
-        
-        return normalized
-    
-    def reset(self) -> None:
-        """Reset normalizer state."""
-        if self.per_agent:
-            for rms in self.rms.values():
-                rms.reset()
-            self.returns = {i: 0.0 for i in self.returns.keys()}
-        else:
-            self.rms.reset()
-            self.returns = 0.0
 
 
 class ReturnNormalizer:

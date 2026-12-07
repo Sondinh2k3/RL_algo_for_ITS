@@ -1,10 +1,8 @@
-"""Tests for multi-scenario training (HUONG_DAN_DA_KICH_BAN.md §7).
+"""Scenario pool for multi-scenario training: sampler, manifest loader, env reset, smoke train.
 
 1–2: pure Python (sampler, manifest loader).
-3–5: need SUMO + the leductho network.
-6:   needs SUMO + Ray; slow (~minutes) → only with RUN_SLOW=1.
-7:   regression without scenarios: tests/test_heterogeneous_cycles.py::test_sumo_legacy_regression
-     plus test_no_scenario_block_keeps_route_file below.
+3:   needs SUMO + the leductho network.
+4:   needs SUMO + Ray; slow (~minutes) → only with RUN_SLOW=1.
 """
 
 from __future__ import annotations
@@ -15,7 +13,6 @@ import os
 import shutil
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
@@ -24,7 +21,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.environment.drl_algo.scenario_sampler import BASE_INDEX, ScenarioSampler  # noqa: E402
+from src.environment.scenario_sampler import BASE_INDEX, ScenarioSampler  # noqa: E402
 
 NET_DIR = ROOT / "network" / "leductho"
 SUMO_AVAILABLE = shutil.which("sumo") is not None and (NET_DIR / "leductho.net.xml").exists()
@@ -123,7 +120,7 @@ def test_sampler_get_does_not_advance_stream():
 
 def test_sampler_stream_independent_of_cycle_stream():
     """Scenario draws do not depend on how many cycle draws happened (separate RNG)."""
-    from src.environment.drl_algo.cycle_schedule import CycleScheduler, TsTimingInfo
+    from src.environment.cycle_schedule import CycleScheduler, TsTimingInfo
 
     timings = {"A": TsTimingInfo("A", 4, 12, 120, [27] * 4, 15, 90)}
     cyc = CycleScheduler({"mode": "random", "random": {"choices": [90, 120]}}, seed=(42, 1, 0))
@@ -142,22 +139,22 @@ def test_sampler_stream_independent_of_cycle_stream():
 
 def _write_manifest(tmp_path, records, base=None):
     net = tmp_path / "network" / "toy"
-    (net / "scenarios" / "train").mkdir(parents=True)
+    (net / "scenarios_v2" / "train").mkdir(parents=True)
     (net / "toy.rou.xml").write_text("<routes/>")
     for r in records:
         if r.pop("_create", True):
             (net / r["file"]).write_text("<routes/>")
-    manifest = {"ft_sumo_seed": 42, "scenarios": records, "base": base}
-    (net / "scenarios" / "manifest.json").write_text(json.dumps(manifest))
+    manifest = {"schema_version": 2, "ft_sumo_seed": 42, "scenarios": records, "base": base}
+    (net / "scenarios_v2" / "manifest.json").write_text(json.dumps(manifest))
     config = {"network": {"name": "toy", "base_path": str(net), "net_file": "toy.net.xml",
                           "scenarios": {"enabled": True}}}
     return config
 
 
 def _rec(sid, split, passed=True, create=True):
-    return {"id": sid, "split": split, "file": f"scenarios/train/{sid}.rou.xml", "level": 1.0,
-            "profile": "flat", "skew": "bal", "family": "L100|flat|bal", "_create": create,
-            "validation": {"passed": passed, "ft_raw_reward_tw": 0.5}}
+    return {"id": sid, "split": split, "file": f"scenarios_v2/train/{sid}.rou.xml", "rho": 1.0,
+            "profile": "flat", "spatial": "balanced", "family": "heavy|flat|balanced", "_create": create,
+            "status": "ok" if passed else "rejected", "ft_by_seed": [{"seed": 42, "rtw": 0.5}]}
 
 
 def test_manifest_keeps_only_passed_of_split(tmp_path):
@@ -217,63 +214,7 @@ def test_no_scenario_block_keeps_route_file():
 
 
 # ---------------------------------------------------------------------------
-# 3. fix_demand_vtypes (SUMO)
-# ---------------------------------------------------------------------------
-
-@pytest.mark.skipif(not SUMO_AVAILABLE, reason="SUMO / leductho network not available")
-def test_fix_demand_vtypes(tmp_path):
-    from tools.fix_demand_vtypes import fix_demand
-
-    out = tmp_path / "base.rou.xml"
-    rep = fix_demand(str(NET_DIR / "leductho.net.xml"), str(NET_DIR / "leductho.rou.xml"),
-                     str(NET_DIR / "leductho-demo.rou.xml"), str(out), seed=0, verbose=False)
-    text = out.read_text()
-    assert 'type="td_0"' not in text
-    assert "<vType" not in text and "<vTypeDistribution" not in text
-    assert rep["routes_out"] + rep["dropped_by_duarouter"] + rep["dropped_no_vtype"] == rep["trips_in"]
-    root = ET.parse(out).getroot()
-    assert all(v.get("departPos") == "base" for v in root.iter("vehicle"))
-    proc = subprocess.run(["sumo", "-n", str(NET_DIR / "leductho.net.xml"),
-                           "-r", f"{NET_DIR / 'leductho.rou.xml'},{out}", "--end", "5", "--no-step-log"],
-                          capture_output=True, text=True)
-    assert proc.returncode == 0, proc.stderr
-
-
-# ---------------------------------------------------------------------------
-# 4. generate_scenarios with a tiny spec (SUMO)
-# ---------------------------------------------------------------------------
-
-@pytest.mark.skipif(not SUMO_AVAILABLE, reason="SUMO / leductho network not available")
-def test_generate_scenarios_tiny_spec(tmp_path):
-    import yaml
-
-    from scripts.generate_scenarios import main as gen_main
-
-    spec = yaml.safe_load((NET_DIR / "scenario_spec.yml").read_text())
-    spec["levels"] = {"L040": 0.4}
-    spec["profiles"] = {"flat": [1] * 12}
-    spec["skews"] = {"ew70": {"EW": 0.7, "NS": 0.3}}
-    spec["splits"] = {"train": {"seeds": [0], "combos": "all"}, "include_base_in": []}
-    spec_file = tmp_path / "spec.yml"
-    spec_file.write_text(yaml.safe_dump(spec))
-    out_dir = tmp_path / "scen"
-    gen_main(["--network", "leductho", "--spec", str(spec_file), "--splits", "train",
-              "--out-dir", str(out_dir), "--jobs", "1", "--no-ft"])
-    manifest = json.loads((out_dir / "manifest.json").read_text())
-    (rec,) = manifest["scenarios"]
-    f = Path(rec["file"])
-    assert f.is_absolute() and f.exists()
-    expected = manifest["base_veh_per_hour"] * 0.4
-    assert abs(rec["veh_loaded"] - expected) <= 0.10 * expected
-    ew = rec["source_share"]["E"] + rec["source_share"]["W"]
-    assert abs(ew - 0.70) <= 0.05, rec["source_share"]
-    v = rec["validation"]
-    assert v["not_allowed"] == 0 and v["no_route"] == 0 and v["passed"]
-    assert "<vType" not in f.read_text()
-
-
-# ---------------------------------------------------------------------------
-# 5. Env reset with a 2-scenario pool (SUMO)
+# 3. Env reset with a 2-scenario pool (SUMO)
 # ---------------------------------------------------------------------------
 
 def _env_kwargs(**over):
@@ -297,7 +238,7 @@ def _env_kwargs(**over):
 
 @pytest.mark.skipif(not SUMO_AVAILABLE, reason="SUMO / leductho network not available")
 def test_env_reset_with_scenario_pool():
-    from src.environment.rllib_utils import SumoMultiAgentEnv
+    from src.environment.rllib_env import SumoMultiAgentEnv
 
     pool = [
         {"id": "base", "family": "real", "files": [str(NET_DIR / "leductho-base.rou.xml")], "meta": {"level": 1.0}},
@@ -334,25 +275,25 @@ def test_env_reset_with_scenario_pool():
 
 
 # ---------------------------------------------------------------------------
-# 6. Smoke train with periodic validation (SUMO + Ray, slow)
+# 4. Smoke train with periodic validation (SUMO + Ray, slow)
 # ---------------------------------------------------------------------------
 
 @pytest.mark.skipif(not (SUMO_AVAILABLE and RAY_AVAILABLE and os.environ.get("RUN_SLOW") == "1"),
                     reason="needs SUMO + Ray; set RUN_SLOW=1 (takes several minutes)")
 def test_smoke_train_with_validation(tmp_path):
-    manifest = NET_DIR / "scenarios" / "manifest.json"
+    manifest = NET_DIR / "scenarios_v2" / "manifest.json"
     if not manifest.exists():
         pytest.skip("scenario manifest not generated")
     m = json.loads(manifest.read_text())
-    val_ids = [r["id"] for r in m["scenarios"] if r["split"] == "val" and r["validation"]["passed"]][:2]
-    train_ids = [r["id"] for r in m["scenarios"] if r["split"] == "train" and r["validation"]["passed"]][:4]
+    val_ids = [r["id"] for r in m["scenarios"] if r["split"] == "val" and r["status"] == "ok"][:2]
+    train_ids = [r["id"] for r in m["scenarios"] if r["split"] == "train" and r["status"] == "ok"][:4]
     if len(val_ids) < 2 or not train_ids:
         pytest.skip("not enough validated scenarios")
     script = f"""
 import sys, json
 sys.argv = ["train"]
 sys.path.insert(0, {str(ROOT)!r})
-import scripts.train_mgmq_ppo as T
+import scripts.train as T
 from src.config import *
 cfg = load_model_config()
 sc = get_scenario_config(cfg, T.Path({str(ROOT)!r}))

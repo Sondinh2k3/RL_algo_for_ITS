@@ -126,7 +126,7 @@ nay.
 Project co script:
 
 ```text
-scripts/export_mgmq_policy.py
+deploy/export_policy.py
 ```
 
 Script nay se:
@@ -147,7 +147,7 @@ python -m pip install onnx
 Chay export:
 
 ```bash
-python scripts/export_mgmq_policy.py \
+python deploy/export_policy.py \
   --checkpoint "$CHECKPOINT" \
   --output-dir "$EXPORT_DIR" \
   --training-config "$RUN_DIR/mgmq_training_config.json" \
@@ -185,7 +185,7 @@ Neu script fail khi load checkpoint, thuong la do checkpoint khong khop code
 hien tai hoac thieu custom model/action distribution. Khi do can dung dung
 commit/code da train checkpoint hoac sua script export theo model version do.
 Script khong can env `sumo_mgmq_v0`; neu van gap loi env, kiem tra lai dang
-chay dung version moi cua `scripts/export_mgmq_policy.py`.
+chay dung version moi cua `deploy/export_policy.py`.
 
 `policy_meta.json` nen co du thong tin de runtime build input tensor va decode
 output. Format chuan giong bundle mau cologne3:
@@ -286,7 +286,7 @@ policy truoc.
 ### 6.3. Build `.sim.zip`
 
 ```bash
-python scripts/build_sim_bundle.py \
+python deploy/build_sim_bundle.py \
   --policy-onnx "$EXPORT_DIR/policy.onnx" \
   --policy-meta "$EXPORT_DIR/policy_meta.json" \
   --sim-config "$SIM_CONFIG" \

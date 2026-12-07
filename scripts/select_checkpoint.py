@@ -323,7 +323,7 @@ def _eval_checkpoint_subset(
         return []
     _register_custom_rllib_components()
     from ray.rllib.policy.policy import Policy
-    from src.environment.rllib_utils import SumoMultiAgentEnv
+    from src.environment.rllib_env import SumoMultiAgentEnv
 
     policy_dir = Path(ckpt_path) / "policies" / "default_policy"
     policy = Policy.from_checkpoint(str(policy_dir if policy_dir.exists() else ckpt_path))
@@ -548,9 +548,7 @@ def main() -> None:
     else:
         val_pool = select_stratified_val_pool(scenario_cfg, per_regime=per_regime)
 
-    val_env_config = build_val_env_config(
-        env_config, val_pool, scenario_cfg, use_manifest_num_seconds=False
-    )
+    val_env_config = build_val_env_config(env_config, val_pool, scenario_cfg)
     all_jobs = build_fixed_val_jobs(val_pool, seed_list)
 
     # 1. Discover & rank checkpoints by train selection_score

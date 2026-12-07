@@ -24,13 +24,8 @@ from typing import Any, Callable, Dict, List, Optional, Union
 import numpy as np
 from gymnasium import spaces
 
-from .rewards import REWARD_REGISTRY, get_reward_fn
+from .rewards import get_reward_fn
 
-# Optional FRAP import
-try:
-    from preprocessing.frap import PhaseStandardizer
-except ImportError:
-    PhaseStandardizer = None
 
 # ---------------------------------------------------------------------------
 # Logging

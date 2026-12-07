@@ -152,7 +152,7 @@ class MaxPressureController(Controller):
 
     def _constrain(self, ts, raw: List[float], prev: Optional[List[int]]) -> List[int]:
         """Integer greens in [min_green, max_green] summing to the cycle's green budget."""
-        from src.environment.drl_algo.traffic_signal import _rebalance_to_total, scale_greens_to_total
+        from src.environment.traffic_signal import _rebalance_to_total, scale_greens_to_total
 
         total = int(ts.total_green_time)
         min_g = int(ts.min_green)

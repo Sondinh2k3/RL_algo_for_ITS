@@ -23,7 +23,6 @@ import time
 from typing import Dict, List, Type, Union
 
 import numpy as np
-import ray
 from ray.rllib.algorithms.ppo import PPO, PPOConfig
 from ray.rllib.algorithms.ppo.ppo_torch_policy import PPOTorchPolicy
 from ray.rllib.evaluation.postprocessing import (

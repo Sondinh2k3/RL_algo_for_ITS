@@ -16,7 +16,7 @@ Two modes:
 * grid: ``--scenario-split`` / ``--scenario-ids`` → scenario × cycle set × seed,
   one CSV per controller (same columns as eval_mgmq_ppo.py / eval_baseline_reward.py)
   and, when ``fixed_time`` is among the controllers, a comparison report of every
-  other controller against it (tools/compare_evals.py).
+  other controller against it (scripts/compare_evals.py).
 
 Examples::
 
@@ -39,7 +39,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import numpy as np
 
@@ -59,7 +59,7 @@ from src.config import (  # noqa: E402
     load_model_config,
 )
 from src.controllers import Controller, build_controller, canonical_name  # noqa: E402
-from src.environment.rllib_utils import SumoMultiAgentEnv, get_network_ts_ids  # noqa: E402
+from src.environment.rllib_env import SumoMultiAgentEnv, get_network_ts_ids  # noqa: E402
 from src.evaluation.scenario_eval import (  # noqa: E402
     add_scenario_eval_args,
     grid_mode_requested,
@@ -151,7 +151,7 @@ def mp_options_from(yaml_config: Dict[str, Any], args) -> Dict[str, Any]:
 # ----------------------------------------------------------------------------
 
 def run_single(controller: Controller, env_config: Dict[str, Any], episodes: int, seed: int) -> List[Dict[str, Any]]:
-    from tools.demand_common import parse_sumo_outputs, sumo_output_args
+    from src.scenarios.demand import parse_sumo_outputs, sumo_output_args
 
     rows = []
     for ep in range(episodes):
@@ -287,7 +287,7 @@ def main(argv=None):
                               (lambda ctrl=c: ctrl), c.name, f"{c.name}_{args.scenario_split or 'ids'}", ts_ids)
             outputs[c.name] = cargs.out_prefix + ".csv"
         if "fixed_time" in outputs:
-            from tools.compare_evals import main as compare_main
+            from scripts.compare_evals import main as compare_main
 
             for name, csv_path in outputs.items():
                 if name == "fixed_time":

@@ -1,4 +1,4 @@
-"""Tests of the scenario pipeline v2 (HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md §8).
+"""Tests of the scenario pipeline v2 (docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md §8).
 
 1–6  pure Python (no SUMO).
 7–11 need SUMO (+ the leductho / grid4x4 networks); 8 is slow → RUN_SLOW=1.
@@ -30,7 +30,7 @@ from src.config.config_loader import (  # noqa: E402
     load_scenario_pool,
     regime_from_level,
 )
-from src.environment.drl_algo.scenario_sampler import (  # noqa: E402
+from src.environment.scenario_sampler import (  # noqa: E402
     ScenarioSampler,
     WarmupSampler,
     apply_regime_floor,
@@ -289,21 +289,10 @@ def _write(path: Path, text: str = "<routes/>"):
     path.write_text(text)
 
 
-def test_manifest_v1_and_v2(tmp_path):
+def test_manifest_pool_entries(tmp_path):
     net = tmp_path / "net"
     _write(net / "s" / "a.rou.xml")
     _write(net / "s" / "b.rou.xml")
-    v1 = {"version": 1, "ft_sumo_seed": 42, "scenarios": [
-        {"id": "a", "split": "val", "file": "s/a.rou.xml", "level": 0.7, "level_name": "L070",
-         "validation": {"passed": True, "ft_raw_reward_tw": -1.0}},
-        {"id": "b", "split": "val", "file": "s/b.rou.xml", "level": 1.0,
-         "validation": {"passed": False, "ft_raw_reward_tw": -2.0}}]}
-    (net / "m1.json").write_text(json.dumps(v1))
-    pool = load_scenario_pool({"manifest": str(net / "m1.json"), "network_dir": str(net)}, "val")
-    assert [p["id"] for p in pool] == ["a"]
-    assert pool[0]["meta"]["regime_actual"] == "moderate"          # derived from the level
-    assert pool[0]["meta"]["ft_by_seed"] == [{"seed": 42, "rtw": -1.0}]
-
     v2 = {"schema_version": 2, "ft_sumo_seed": 42, "scenarios": [
         {"id": "a", "split": "val", "file": "s/a.rou.xml", "rho": 0.9, "regime_intended": "heavy",
          "regime_actual": "oversat", "profile": "shock", "spatial": "hotspot", "status": "ok",
@@ -319,15 +308,9 @@ def test_manifest_v1_and_v2(tmp_path):
     assert regime_from_level(0.3) == "free" and regime_from_level(1.2) == "oversat"
 
 
-def test_validation_jobs_and_regime_mean():
-    from src.evaluation.scenario_eval import summarize_validation, validation_jobs
+def test_validation_regime_mean():
+    from src.evaluation.scenario_eval import summarize_validation
 
-    pool = [{"id": "a", "meta": {"regime_actual": "free", "ft_by_seed": [{"seed": 1, "rtw": -1.0},
-                                                                         {"seed": 2, "rtw": -2.0}]}},
-            {"id": "b", "meta": {"regime_actual": "free", "ft_by_seed": [{"seed": 1, "rtw": -1.0}]}},
-            {"id": "c", "meta": {"regime_actual": "oversat", "ft_raw_reward_tw": -4.0, "ft_sumo_seed": 7}}]
-    jobs = validation_jobs(pool)
-    assert [(j["scenario"]["id"], j["seed"]) for j in jobs] == [("a", 1), ("a", 2), ("b", 1), ("c", 7)]
     rows = [{"id": "a", "regime": "free", "rtw": 0, "gain": 0.2}, {"id": "a", "regime": "free", "rtw": 0, "gain": 0.0},
             {"id": "b", "regime": "free", "rtw": 0, "gain": 0.3}, {"id": "c", "regime": "oversat", "rtw": 0, "gain": -0.1}]
     s = summarize_validation(rows, 4)
@@ -376,7 +359,7 @@ def test_sumo_block_defaults_reproduce_old_string():
 @pytest.mark.parametrize("network", ["leductho", "grid4x4"])
 def test_analyze_network(network):
     from src.scenarios.network_profile import analyze_network
-    from tools.demand_common import read_net
+    from src.scenarios.demand import read_net
 
     d = ROOT / "network" / network
     prof = analyze_network(read_net(str(d / f"{network}.net.xml")), str(d / f"{network}.net.xml"),
@@ -454,7 +437,7 @@ def _flat_obs(o):
 
 @pytest.mark.skipif(not (SUMO_AVAILABLE and RAY_AVAILABLE), reason="SUMO + env deps required")
 def test_warmup_env():
-    from src.environment.drl_algo.env import SumoEnvironment
+    from src.environment.env import SumoEnvironment
 
     routes = [str(LDT / "leductho.rou.xml"), str(LDT / "leductho-base.rou.xml")]
     env = SumoEnvironment(**_env_kwargs(routes, warmup={"enabled": True, "eval_s": 300, "train_s": [0, 900]},
@@ -483,10 +466,10 @@ def test_warmup_env():
 @pytest.mark.skipif(not (SUMO_AVAILABLE and RAY_AVAILABLE), reason="SUMO + Ray required")
 def test_gridlock_truncation(tmp_path):
     """Vehicles stopping on the boundary edges for the whole episode: no arrival → truncated."""
-    from src.environment.rllib_utils import SumoMultiAgentEnv
+    from src.environment.rllib_env import SumoMultiAgentEnv
 
     from src.scenarios.network_profile import analyze_network
-    from tools.demand_common import read_net, route_exists
+    from src.scenarios.demand import read_net, route_exists
 
     net = read_net(str(LDT / "leductho.net.xml"))
     prof = analyze_network(net, str(LDT / "leductho.net.xml"), str(LDT / "leductho.rou.xml"), load_spec(),
@@ -529,7 +512,7 @@ def test_gridlock_truncation(tmp_path):
 
 @pytest.mark.skipif(not (SUMO_AVAILABLE and RAY_AVAILABLE), reason="SUMO + env deps required")
 def test_internal_links_same_feature_shapes():
-    from src.environment.drl_algo.env import SumoEnvironment
+    from src.environment.env import SumoEnvironment
 
     routes = [str(LDT / "leductho.rou.xml"), str(LDT / "leductho-base.rou.xml")]
     shapes = {}
@@ -572,7 +555,7 @@ def test_smoke_train_v2(tmp_path, network):
     y["network"]["scenarios"]["val_every"] = 2
     cfg = tmp_path / "cfg.yml"
     cfg.write_text(yaml.safe_dump(y))
-    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "train_mgmq_ppo.py"), "--config", str(cfg),
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "train.py"), "--config", str(cfg),
                         "--network", network, "--iterations", "2", "--workers", "2", "--output-dir", str(tmp_path),
                         "--experiment-name", "smoke"], capture_output=True, text=True, timeout=7200)
     assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-4000:]

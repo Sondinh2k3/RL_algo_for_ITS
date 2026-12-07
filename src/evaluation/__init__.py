@@ -1,1 +1,1 @@
-"""Evaluation helpers (per-scenario grid, periodic validation)."""
+"""Evaluation: per-scenario grid evaluation and periodic validation."""

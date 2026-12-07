@@ -3,7 +3,7 @@
     python scripts/build_scenarios.py --network <net> [--spec <file>] \\
         [--stages analyze,calibrate,generate,validate,report] [--jobs N] [--force]
 
-Stages (outputs in ``network/<net>/scenarios_v2/``, see HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md §2):
+Stages (outputs in ``network/<net>/scenarios_v2/``, see docs/HUONG_DAN_KICH_BAN_V2_TONG_QUAT.md §2):
 
   analyze    network_profile.json  boundary sources / destinations (+ allowed vClasses, reachable
                                    destinations), major axis (PCA), first signal of each source,
@@ -33,15 +33,13 @@ import json
 import math
 import multiprocessing as mp
 import os
-import shutil
 import sys
 import tempfile
 import time
 import traceback
-import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 
@@ -61,7 +59,6 @@ from src.scenarios.labels import (  # noqa: E402
 from src.scenarios.sampling import (  # noqa: E402
     GENERATOR_VERSION,
     calibration_params,
-    derive_seed,
     intended_regime_sequence,
     load_spec,
     sample_scenario,
@@ -69,7 +66,7 @@ from src.scenarios.sampling import (  # noqa: E402
     split_regimes,
     stable_hash,
 )
-from tools.demand_common import (  # noqa: E402
+from src.scenarios.demand import (  # noqa: E402
     format_table,
     parse_sumo_outputs,
     read_net,
@@ -382,7 +379,7 @@ def _val_job(job: Dict[str, Any]) -> Dict[str, Any]:
     t0 = time.time()
     _quiet_worker()
     try:
-        from tools.ft_reward import run_fixed_time
+        from src.scenarios.ft_reward import run_fixed_time
 
         with tempfile.TemporaryDirectory(prefix="v2_val_") as tmp:
             res = run_fixed_time(job["yaml_config"], job["route_files"], sumo_seed=job["seed"], with_quality=True,
@@ -579,7 +576,7 @@ def _splits(ctx: Ctx, only: Optional[List[str]]) -> List[str]:
 
 
 def _val_signature(ctx: Ctx) -> Dict[str, Any]:
-    from tools.ft_reward import ft_reward_signature
+    from src.scenarios.ft_reward import ft_reward_signature
 
     return {"ft": ft_reward_signature(ctx.yaml_config), "v": VALIDATOR_VERSION,
             "ic": _file_sha(ctx.network_cfg["intersection_config"]), "det": _file_sha(ctx.network_cfg["detector_file"]),
@@ -846,8 +843,7 @@ def _manifest_record(rec: Dict[str, Any]) -> Dict[str, Any]:
 
 def stage_report(ctx: Ctx, prof: Dict[str, Any], cal: Dict[str, Any], state: Dict[str, Any],
                  build_seconds: Dict[str, float]) -> Dict[str, Any]:
-    from src.config import get_warmup_config
-    from tools.ft_reward import ft_reward_signature
+    from src.scenarios.ft_reward import ft_reward_signature
 
     for rec in state["records"].values():
         label_record(ctx, rec, cal)
